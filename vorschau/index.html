@@ -1,0 +1,619 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src 'self' blob: data:; connect-src 'self' https://*.workers.dev; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'">
+<title>Zählerablesung</title>
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="robots" content="noindex">
+<meta name="referrer" content="no-referrer">
+<meta name="theme-color" content="#f2f2f7" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#000000" media="(prefers-color-scheme: dark)">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Ablesung">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="icon" href="icon-192.png">
+<style>
+:root{color-scheme:light dark;
+--bg:light-dark(#f2f2f7,#000);--card:light-dark(#fff,#1c1c1e);--ink:light-dark(#000,#fff);--mut:light-dark(#5f5f66,#a1a1a8);--rule:light-dark(#dcdce1,#38383a);--fill:light-dark(#e6e6eb,#2c2c2e);
+--tint:light-dark(#0062cc,#4da3ff);--btn:light-dark(#0062cc,#0a6fe0);
+--bad:light-dark(#c4161c,#ff8a82);--warn:light-dark(#8a4b00,#ffc46b);--ok:light-dark(#1d7135,#6fdc8c);--warnbg:light-dark(#fff1d6,#33260d);
+--kaltwasser:#2b8cff;--hauptwasseruhr:#2b8cff;--warmwasser:#e5372c;--waerme:#f08a1d;--strom:#e0b400;--pellets:#9a6a43}
+*{box-sizing:border-box;min-width:0}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.4 -apple-system,system-ui,"SF Pro Text","Segoe UI",sans-serif;overflow-x:clip;-webkit-tap-highlight-color:transparent}
+#app{max-width:640px;margin:0 auto;padding:env(safe-area-inset-top) max(16px,env(safe-area-inset-right)) calc(32px + env(safe-area-inset-bottom)) max(16px,env(safe-area-inset-left))}
+button,input,textarea,select{font:inherit;color:inherit}
+button{cursor:pointer;touch-action:manipulation}
+:focus-visible{outline:3px solid var(--tint);outline-offset:2px}
+h1{font-size:34px;line-height:1.15;letter-spacing:-.02em;margin:8px 0 16px;text-wrap:balance}
+h2{font-size:22px;line-height:1.25;margin:0}
+p{margin:0}
+.nav{display:flex;align-items:center;justify-content:space-between;min-height:48px;gap:12px}
+.nav button{border:0;background:none;color:var(--tint);padding:8px 8px 8px 0;min-height:44px;display:flex;align-items:center;gap:4px}
+.nav button::before{content:"";width:10px;height:10px;border:solid currentColor;border-width:0 0 3px 3px;border-radius:1px;transform:rotate(45deg);margin:0 2px 0 4px}
+.nav span{color:var(--mut);font-variant-numeric:tabular-nums}
+.probe{color:var(--warn)!important;font-weight:600}
+.seg{display:grid;grid-template-columns:2fr 3fr;background:var(--fill);border-radius:10px;padding:2px;margin-bottom:20px}
+.seg button{border:0;background:none;border-radius:8px;min-height:40px;padding:4px;font-size:15px;white-space:nowrap}
+.seg button[aria-pressed=true]{background:light-dark(#fff,#636366);font-weight:600;box-shadow:0 1px 4px rgb(0 0 0/.16)}
+.cap{color:var(--mut);font-size:15px;margin:24px 16px 6px}
+.fuss{color:var(--mut);font-size:15px;margin:6px 16px 0}
+.gr{background:var(--card);border-radius:14px;overflow:hidden}
+.gr+.gr{margin-top:16px}
+.zl{display:flex;align-items:center;gap:12px;width:100%;min-height:52px;padding:10px 16px;border:0;background:none;text-align:left;position:relative}
+.zl+.zl::before{content:"";position:absolute;top:0;left:16px;right:0;border-top:1px solid var(--rule)}
+button.zl:active{background:var(--fill)}
+.zl>div{flex:1}
+.zl b{font-weight:500;display:block;overflow-wrap:anywhere}
+.zl small{color:var(--mut);font-size:14px;display:block;overflow-wrap:anywhere}
+.zl em{font-style:normal;color:var(--mut);white-space:nowrap;font-variant-numeric:tabular-nums}
+.zl em.ok{color:var(--ok)}.zl em.warn{color:var(--warn);font-weight:600}.zl em.bad{color:var(--bad);font-weight:600}
+button.zl.pf::after{content:"";width:8px;height:8px;border:solid var(--mut);border-width:2px 2px 0 0;transform:rotate(45deg);flex:none;opacity:.7}
+.zl.tint b{color:var(--tint)}.zl.rot b{color:var(--bad)}
+.punkt{width:14px;height:14px;border-radius:50%;background:var(--c);flex:none;display:inline-block}
+.haus{display:block;width:100%;border:0;text-align:left;padding:16px;background:var(--card);border-radius:14px;margin-bottom:12px}
+.haus:active{background:var(--fill)}
+.haus p{display:flex;justify-content:space-between;color:var(--mut);margin-top:4px;font-variant-numeric:tabular-nums}
+.bal{height:8px;border-radius:4px;background:var(--fill);overflow:hidden;margin-top:10px}
+.bal i{display:block;height:100%;background:var(--ok);border-radius:4px}
+.kn{display:block;width:100%;border:0;border-radius:14px;min-height:52px;padding:12px 16px;font-weight:600;background:var(--fill);color:var(--tint);text-align:center}
+.kn.h{background:var(--btn);color:#fff}
+.kn.w{background:light-dark(#9a4f00,#a85a0a);color:#fff}
+.kn:active{opacity:.75}
+.kn:disabled{opacity:.45}
+.kn+.kn{margin-top:10px}.kn[hidden]{display:none}
+.karte{background:var(--card);border-radius:14px;padding:16px;margin-bottom:16px}
+.karte ol{margin:10px 0 0;padding-left:22px}.karte li{margin-bottom:6px}
+.karte p+p{margin-top:8px}
+.hin{background:var(--warnbg);color:var(--warn);border-radius:12px;padding:10px 14px;font-size:15px;margin-top:10px}
+/* Zähler */
+.kopf{margin:14px 0 12px}
+.kopf .ber{display:flex;align-items:center;gap:8px;color:var(--mut);font-weight:600}
+.kopf h1{font-size:28px;margin:2px 0 4px}
+.kopf .info{color:var(--mut);font-size:16px}
+.werk{position:relative;display:flex;align-items:center;background:#111417;border:1px solid #3a434c;border-radius:14px;color:#fff;box-shadow:inset 0 3px 9px rgb(0 0 0/.8)}
+.werk input,.werk span{font:600 32px/40px ui-monospace,"SF Mono",Menlo,Consolas,monospace;letter-spacing:.06em}
+.werk input{flex:1;width:100%;background:none;border:0;padding:12px 6px 12px 16px;color:transparent;-webkit-text-fill-color:transparent;caret-color:#fff;border-radius:14px}
+.werk input:focus{outline:none}.werk:focus-within{outline:3px solid var(--tint);outline-offset:2px}
+.werk input::placeholder{color:#97a1ab;-webkit-text-fill-color:#97a1ab;font:400 19px/40px -apple-system,system-ui,"Segoe UI",sans-serif;letter-spacing:0;opacity:1}
+.werk span{position:absolute;left:16px;top:12px;pointer-events:none;white-space:pre}
+.werk span em{font-style:normal;color:#ff7168}
+.werk i{font-style:normal;color:#b6c0ca;padding-right:16px;font-size:18px}
+.msg{min-height:50px;padding:8px 4px 6px;font-size:16px;color:var(--ok)}
+.msg.warn{color:var(--warn)}.msg.bad{color:var(--bad)}
+.msg button{border:0;background:none;color:var(--tint);font-weight:600;padding:6px 0;text-decoration:underline;display:block}
+.paar{display:grid;grid-template-columns:auto 1fr;gap:10px;margin-bottom:18px}
+.paar .kn{margin:0}.paar.ohne #weiter{grid-column:1/-1}.paar .kn:first-child{width:auto;padding-inline:18px}
+.feld{display:flex;align-items:center;gap:12px;min-height:52px;padding:6px 16px;position:relative}
+.feld+.feld::before,.zl+.feld::before,.fotos+.feld::before,datalist+.feld::before,.feld+.zl::before{content:"";position:absolute;top:0;left:16px;right:0;border-top:1px solid var(--rule)}
+.feld>span{flex:none}
+.feld input,.feld select,.feld textarea{flex:1;width:100%;border:0;background:none;text-align:right;padding:8px 0;min-height:40px;border-radius:6px}
+.feld select{text-align-last:right}
+.feld textarea{text-align:left;resize:none;field-sizing:content;min-height:44px}
+.feld ::placeholder{color:var(--mut);opacity:1}
+.feld input[type=checkbox]{appearance:none;flex:none;width:52px;height:32px;min-height:0;border-radius:16px;background:var(--rule);margin-left:auto;padding:0;position:relative;transition:background .15s}
+.feld input[type=checkbox]::after{content:"";position:absolute;width:28px;height:28px;border-radius:50%;background:#fff;top:2px;left:2px;transition:left .15s;box-shadow:0 1px 3px rgb(0 0 0/.3)}
+.feld input[type=checkbox]:checked{background:light-dark(#248a3d,#30b050)}.feld input[type=checkbox]:checked::after{left:22px}
+.fotos{display:flex;flex-wrap:wrap;gap:8px;padding:0 16px 12px}.fotos:empty{display:none}
+.fotos button{border:0;padding:0;border-radius:8px;overflow:hidden;width:72px;height:72px;background:var(--fill)}
+.fotos img{width:100%;height:100%;object-fit:cover;display:block}
+input[type=file].weg{position:absolute;width:1px;height:1px;opacity:0;overflow:hidden}
+label.zl{cursor:pointer}label.zl:focus-within{outline:3px solid var(--tint);outline-offset:-3px}
+.ab{padding:12px 16px}.ab div{display:flex;justify-content:space-between;font-variant-numeric:tabular-nums}
+.ab u{display:block;height:8px;border-radius:4px;background:var(--c);margin:2px 0 10px;min-width:2px}
+dialog{border:0;border-radius:18px;padding:0;max-width:min(340px,calc(100vw - 40px));width:100%;background:var(--card);color:var(--ink);box-shadow:0 12px 40px rgb(0 0 0/.35)}
+dialog::backdrop{background:rgb(0 0 0/.45)}
+dialog .t{padding:20px 20px 16px;white-space:pre-line}dialog h2{font-size:19px;margin-bottom:6px}
+dialog .t p{font-size:16px}
+dialog .k{padding:0 16px 16px}
+dialog img{display:block;width:100%;max-height:60vh;object-fit:contain;background:#000}
+#toast{position:fixed;left:50%;bottom:calc(24px + env(safe-area-inset-bottom));transform:translateX(-50%);background:light-dark(#1c1c1e,#e5e5ea);color:light-dark(#fff,#000);border-radius:12px;padding:12px 18px;max-width:calc(100vw - 32px);width:max-content;z-index:5;pointer-events:none}
+#toast:empty{display:none}
+.feld[hidden]{display:none}.karte.gut{border:2px solid var(--ok)}.karte.gut h2{color:var(--ok)}
+.kopie{border:0;border-radius:10px;background:var(--fill);color:var(--tint);font-weight:600;min-height:44px;padding:8px 14px;flex:none}
+.werk input:disabled{opacity:.35}
+/* Ältere Handys kennen light-dark() nicht: dort immer hell */
+@supports not (color:light-dark(#000,#fff)){:root{color-scheme:light;--bg:#f2f2f7;--card:#fff;--ink:#000;--mut:#5f5f66;--rule:#dcdce1;--fill:#e6e6eb;--tint:#0062cc;--btn:#0062cc;--bad:#c4161c;--warn:#8a4b00;--ok:#1d7135;--warnbg:#fff1d6}
+.kn.w{background:#9a4f00}.seg button[aria-pressed=true]{background:#fff}.feld input[type=checkbox]:checked{background:#248a3d}#toast{background:#1c1c1e;color:#fff}}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<main id="app"><h1>Zählerablesung</h1><div class="karte"><h2>Das ist nur die Vorschau der Datei</h2><p>Hier kann die App nicht laufen. Öffne sie in Safari über ihre Internetadresse oder über das Symbol auf dem Home-Bildschirm.</p></div></main>
+<div id="toast" role="status" aria-live="polite"></div>
+<script>
+"use strict";
+{
+const VERSION="1.3",FORMAT="nka-ablesung";
+/* Mit einem Einladungslink öffnet sich die Gastansicht mit eigenem Speicher, sonst die App wie gewohnt */
+const link=location.hash.match(/^#e(\d+)=([^/]*)/),gast=!!link;let KEY="ablesung-v1",X=null;
+if(gast){document.title="Zähler ablesen";document.querySelector("link[rel=manifest]").remove()}
+/* Zählerarten: Name, Einheit, Nachkommastellen, kleinste Abweichung, ab der gewarnt wird */
+const ART={hauptwasseruhr:["Hauptwasseruhr","m³",0,20],kaltwasser:["Kaltwasser","m³",3,5],warmwasser:["Warmwasser","m³",3,5],waerme:["Wärme","MWh",3,1],strom:["Strom","kWh",0,100],pellets:["Pelletbestand","t",1,0]};
+const MIN_KWH=1000;
+
+/* ---------- Kleine Helfer ---------- */
+const app=document.getElementById("app"),$=s=>app.querySelector(s);
+const esc=s=>String(s??"").replace(/[&<>"']/g,c=>"&#"+c.charCodeAt(0)+";");
+const p2=n=>String(n).padStart(2,"0"),tag=d=>`${d.getFullYear()}-${p2(d.getMonth()+1)}-${p2(d.getDate())}`,jetzt=()=>{const d=new Date;return `${tag(d)}T${p2(d.getHours())}:${p2(d.getMinutes())}`},heute=()=>tag(new Date);
+const deTag=s=>s.slice(8,10)+"."+s.slice(5,7)+"."+s.slice(0,4),deZeit=s=>deTag(s)+" "+s.slice(11,16);
+const dez=z=>z.einheit==="kWh"?0:ART[z.art][2],schwelle=z=>z.art==="waerme"&&z.einheit==="kWh"?MIN_KWH:ART[z.art][3];
+const fmt=(v,d)=>v.toLocaleString("de-DE",{minimumFractionDigits:d,maximumFractionDigits:Math.max(d,3)});
+const kurz=v=>v.toLocaleString("de-DE",{maximumFractionDigits:Math.abs(v)<10?2:Math.abs(v)<100?1:0});
+const rund=v=>Math.round(v*1000)/1000;
+const wann=d=>d.endsWith("-12-31")?"Ende "+d.slice(0,4):d.endsWith("-01-01")?"Ende "+(d.slice(0,4)-1):"am "+deTag(d);
+const neuId=()=>Array.from(crypto.getRandomValues(new Uint8Array(5)),b=>b.toString(16).padStart(2,"0")).join("");
+let tz;const toast=t=>{const e=document.getElementById("toast");e.textContent=t;clearTimeout(tz);tz=setTimeout(()=>e.textContent="",3500)};
+
+/* ---------- Daten: D = Zählerliste, S = Stände je Modus, G = zuletzt gesendet ---------- */
+let D=null,S={probe:{},echt:{}},G={probe:null,echt:null},modus="echt",trotzdem=false;
+const standardModus=()=>{const t=new Date(D.stichtag+"T12:00");t.setDate(t.getDate()-1);return heute()>=tag(t)?"echt":"probe"};
+function sichern(){const t=JSON.stringify(gast?{D,S,G,X}:{D,S,G,modus,tag:heute(),trotzdem});try{localStorage.setItem(KEY,t);zuletzt=t;return true}catch{toast("Speichern fehlgeschlagen. Der Speicher des Geräts ist voll.");return false}}
+if(!gast)try{const g=JSON.parse(localStorage.getItem(KEY)||"null");if(g){D=g.D;S=g.S;G=g.G||G;trotzdem=!!g.trotzdem;if(D)modus=g.tag===heute()?g.modus:standardModus()}}catch{}
+const E=(id,m=modus)=>S[m][id]||{},da=(id,m)=>E(id,m).wert!=null,hat=(id,m)=>{const e=E(id,m);return e.wert!=null||!!e.notiz||!!e.fotos?.length};
+const alle=()=>D?D.haeuser.flatMap(h=>h.zaehler):[],hausVon=id=>D.haeuser.find(h=>h.zaehler.some(z=>z.id===id)),zVon=id=>alle().find(z=>z.id===id),hVon=id=>D.haeuser.find(h=>h.id===id);
+const modusName=m=>m==="probe"?"Probelauf":D.stichtag.endsWith("-12-31")?"Jahreswechsel "+D.stichtag.slice(0,4):"Ablesung "+deTag(D.stichtag);
+function setze(id,o){S[modus][id]={...E(id),...o,ts:Date.now()};sichern()}
+
+/* Fotos liegen in IndexedDB */
+let idbP;const idb=()=>idbP||=new Promise((r,x)=>{const q=indexedDB.open("ablesung-fotos",1);q.onupgradeneeded=()=>q.result.createObjectStore("f");q.onsuccess=()=>r(q.result);q.onerror=()=>x(q.error)});
+const tx=(m,f)=>tx1(m,f).catch(()=>{idbP=null;return tx1(m,f)}),tx1=async(m,f)=>{const d=await idb();return new Promise((r,x)=>{const t=d.transaction("f",m),q=f(t.objectStore("f"));t.oncomplete=()=>r(q.result);t.onerror=t.onabort=()=>x(t.error)})};
+const fotoPut=(k,b)=>tx("readwrite",s=>s.put(b,k)),fotoGet=k=>tx("readonly",s=>s.get(k)),fotoDel=k=>tx("readwrite",s=>s.delete(k));
+async function fotosWeg(m){for(const id in S[m])for(const k of S[m][id].fotos||[])await fotoDel(k).catch(()=>{})}
+async function klein(datei){try{const i=await createImageBitmap(datei,{imageOrientation:"from-image"}),s=Math.min(1,1400/Math.max(i.width,i.height)),c=document.createElement("canvas");c.width=Math.round(i.width*s);c.height=Math.round(i.height*s);c.getContext("2d").drawImage(i,0,0,c.width,c.height);return await new Promise(r=>c.toBlob(r,"image/jpeg",.78))||original(datei)}catch{return original(datei)}}
+/* Lässt sich ein Bild nicht verkleinern, stecken noch Ort und Zeit darin. In der Gastansicht geht es deshalb nicht weiter */
+const original=d=>{if(gast)throw Error("Foto");return d};
+const slug=s=>s.replace(/[^\wäöüÄÖÜß]+/g,"-").replace(/^-|-$/g,"");
+/* Dateiname je Foto. Gleich benannte Zähler bekommen eine Nummer, damit sich im Paket nichts überschreibt */
+function fotoNamen(){const M=new Map,weg=new Set;for(const h of D.haeuser)for(const z of h.zaehler)(E(z.id).fotos||[]).forEach((k,i)=>{
+  const b=[h.name,z.bereich,z.name].map(t=>slug(t.normalize("NFC")).slice(0,50)).join("_");let n=`${b}_${i+1}.jpg`;for(let j=2;weg.has(n.toLowerCase());j++)n=`${b}-${j}_${i+1}.jpg`;weg.add(n.toLowerCase());M.set(k,n)});return M}
+
+/* ---------- ZIP: schreibt ohne Komprimierung (Fotos sind es schon), liest auch komprimierte Dateien ---------- */
+const CRC=Uint32Array.from({length:256},(_,n)=>{for(let k=0;k<8;k++)n=n&1?n>>>1^0xEDB88320:n>>>1;return n});
+const crc32=b=>{let c=~0;for(let i=0;i<b.length;i++)c=CRC[(c^b[i])&255]^c>>>8;return ~c>>>0};
+const felder=(...L)=>{const b=new Uint8Array(L.reduce((s,[n])=>s+n,0)),v=new DataView(b.buffer);let p=0;for(const[n,w]of L){n===2?v.setUint16(p,w,true):v.setUint32(p,w,true);p+=n}return b};
+async function zip(dateien){
+  const d=new Date,zeit=d.getHours()<<11|d.getMinutes()<<5|d.getSeconds()>>1,tg=d.getFullYear()-1980<<9|d.getMonth()+1<<5|d.getDate(),vorn=[],hinten=[];let ort=0;
+  for(const[name,b]of dateien){
+    const n=new TextEncoder().encode(name),k=[[2,20],[2,0x800],[2,0],[2,zeit],[2,tg],[4,crc32(new Uint8Array(await b.arrayBuffer()))],[4,b.size],[4,b.size],[2,n.length],[2,0]];
+    vorn.push(felder([4,0x04034b50],...k),n,b);hinten.push(felder([4,0x02014b50],[2,20],...k,[2,0],[2,0],[2,0],[4,0],[4,ort]),n);ort+=30+n.length+b.size}
+  const l=hinten.reduce((s,b)=>s+b.length,0);
+  return new Blob([...vorn,...hinten,felder([4,0x06054b50],[2,0],[2,0],[2,dateien.length],[2,dateien.length],[4,l],[4,ort],[2,0])],{type:"application/zip"})}
+/* Liefert [Name ohne Ordner, Funktion zum Auspacken]; Beiwerk vom Mac bleibt weg */
+async function unzip(f){
+  const sicht=async(a,b)=>new DataView(await f.slice(a,b).arrayBuffer()),start=Math.max(0,f.size-65557),e=await sicht(start,f.size);let p=e.byteLength-22;while(p>=0&&e.getUint32(p,true)!==0x06054b50)p--;if(p<0)throw 0;
+  const ort=e.getUint32(p+16,true),v=await sicht(ort,ort+e.getUint32(p+12,true)),L=[];
+  for(let i=0,q=0;i<e.getUint16(p+10,true);i++){
+    if(v.getUint32(q,true)!==0x02014b50)throw 0;const art=v.getUint16(q+10,true),gr=v.getUint32(q+20,true),nl=v.getUint16(q+28,true),o=v.getUint32(q+42,true),name=new TextDecoder().decode(new Uint8Array(v.buffer,q+46,nl)).normalize("NFC"),kurz=name.split("/").pop();
+    q+=46+nl+v.getUint16(q+30,true)+v.getUint16(q+32,true);if(!kurz||kurz.startsWith("._")||name.startsWith("__MACOSX/"))continue;
+    L.push([kurz,async()=>{const k=await sicht(o,o+30),a=o+30+k.getUint16(26,true)+k.getUint16(28,true),b=f.slice(a,a+gr);if(art===0)return b;if(art!==8)throw 0;return new Response(b.stream().pipeThrough(new DecompressionStream("deflate-raw"))).blob()}])}
+  return L}
+
+/* ---------- Prüfen ---------- */
+function lies(z,t){
+  t=t.replace(/[\s']/g,"");if(!t)return null;
+  if(t.includes(","))t=t.replace(/\./g,"").replace(",",".");
+  else if(dez(z)===0&&/^\d{1,3}(\.\d{3})+$/.test(t))t=t.replace(/\./g,"");
+  return /^\d+(\.\d*)?$|^\.\d+$/.test(t)?parseFloat(t):NaN}
+function pruefe(z,e){
+  if(!e.roh)return{};
+  if(e.wert==null)return{k:"bad",stopp:1,t:"Das ist keine Zahl. Bitte nur Ziffern und ein Komma."};
+  const a=z.vorher;if(!a&&gast)return dez(z)===3&&!/[.,]/.test(e.roh)&&e.wert>=1e4?{k:"warn",t:"Komma vergessen?",fix:e.wert/1000}:{k:"ok",t:"Gespeichert."};if(!a)return{k:"ok",t:"Gespeichert. Für diesen Zähler gibt es noch keinen alten Stand."};
+  const v=e.wert,d=v-a.stand,r=a.verbrauch,w=wann(a.datum);
+  if(z.art==="pellets")return{k:"ok",t:`Bestand ${w}: ${fmt(a.stand,1)} t.`};
+  if(dez(z)===3&&!/[.,]/.test(e.roh)&&v>=1000){const k=v/1000;if(k>=a.stand&&k-a.stand<Math.max(5*(r||0),40))return{k:"warn",t:"Komma vergessen?",fix:k}}
+  if(d<0)return{k:"bad",foto:1,t:`Kleiner als ${w} (${fmt(a.stand,dez(z))}). Zahlendreher, falscher Zähler oder Zähler getauscht?`};
+  if(r==null)return{k:"ok",t:`Verbrauch ${kurz(d)} ${z.einheit}.`};
+  const s=`Verbrauch ${kurz(d)} ${z.einheit}, im Vorjahr ${kurz(r)} ${z.einheit}.`;
+  if(d>r*1.7&&d-r>schwelle(z))return{k:"warn",foto:1,t:s+" Deutlich mehr. Stimmt die Ablesung?"};
+  if(d<r*.5&&r-d>schwelle(z))return{k:"warn",foto:1,t:s+" Deutlich weniger. Stimmt die Ablesung?"};
+  return{k:"ok",t:s}}
+/* Auffälliger Stand, zu dem ein Foto als Beleg fehlt */
+const ohneFoto=(z,e)=>!!pruefe(z,e).foto&&!e.gesch&&!(e.fotos||[]).length;
+function abgleich(h){
+  const m=h.zaehler.find(z=>z.art==="hauptwasseruhr"),sub=h.zaehler.filter(z=>(z.art==="kaltwasser"||z.art==="warmwasser")&&z.abgleich!==false);
+  if(!m||!sub.length)return null;
+  const L=[m,...sub],fehlt=L.filter(z=>!da(z.id)||!z.vorher).length;if(fehlt)return{fehlt};
+  const v=z=>E(z.id).wert-z.vorher.stand,g=v(m),s=sub.reduce((a,z)=>a+v(z),0);
+  return{g,s,d:g-s,alt:L.every(z=>z.vorher.verbrauch!=null)?m.vorher.verbrauch-sub.reduce((a,z)=>a+z.vorher.verbrauch,0):null}}
+
+/* ---------- Dateien ---------- */
+function ablesung(){
+  const namen=fotoNamen();
+  return{format:FORMAT,version:1,probelauf:modus==="probe",stichtag:D.stichtag,erstellt:gast?ortszeit(aenderung()):jetzt(),...(gast?{einladung:{kennung:zugang.k}}:{}),haeuser:D.haeuser.map(h=>({id:h.id,name:h.name,zaehler:h.zaehler.map(z=>{
+    const e=E(z.id),o={id:z.id,bereich:z.bereich,name:z.name,art:z.art,einheit:z.einheit,nummer:z.nummer,hinweis:z.hinweis,abgleich:z.abgleich!==false,eichjahr:z.eichjahr??null,vorher:z.vorher};
+    o.ablesung=e.wert==null?null:{stand:e.wert,abgelesenAm:e.am,geschaetzt:!!e.gesch,notiz:e.notiz||"",fotos:(e.fotos||[]).map(k=>namen.get(k))};
+    if(gast&&o.ablesung&&z.fotoPflicht&&!mitFoto(e)&&e.ohneFoto)o.ablesung.ohneFoto=e.ohneFoto.trim();
+    if(gast&&e.wert==null&&e.zu!=null){o.offen={notiz:[e.zu,e.notiz].filter(Boolean).join(" · "),fotos:(e.fotos||[]).map(k=>namen.get(k))};return o}
+    if(e.wert==null&&((e.fotos||[]).length||e.notiz))o.offen={notiz:e.notiz||"",fotos:(e.fotos||[]).map(k=>namen.get(k))};
+    return o})}))}}
+function csv(){
+  /* Zählernummern mit Punkt oder führender Null als Text ausgeben, sonst macht Excel daraus eine andere Zahl */
+  const nr=v=>/^[\d.]+$/.test(v)&&/^0|\.|^\d{12}/.test(v)?{t:`="${v}"`}:v,q=v=>{const fest=v?.t;v=String(fest??v??"");if(!fest&&/^[=+\-@\t]/.test(v)&&!/^-?[\d.,]+$/.test(v))v="'"+v;return /[;"\n\r]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v},n=v=>v==null?"":String(rund(v)).replace(".",",");
+  const R=[["Haus","Bereich","Zähler","Art","Nummer","Einheit","Datum alt","Stand alt","Stand neu","Verbrauch","Verbrauch Vorjahr","Abgelesen am","Geschätzt","Eichjahr","Notiz","Fotos","Prüfung"]];
+  for(const h of D.haeuser)for(const z of h.zaehler){const e=E(z.id),a=z.vorher,p=pruefe(z,e);
+    R.push([h.name,z.bereich,z.name,ART[z.art][0],nr(z.nummer),z.einheit,a?deTag(a.datum):"",n(a?.stand),n(e.wert),z.art==="pellets"||!a||e.wert==null?"":n(e.wert-a.stand),n(a?.verbrauch),e.wert!=null&&e.am?deZeit(e.am):"",e.gesch?"ja":"",z.eichjahr??"",e.notiz,(e.fotos||[]).length||"",e.wert==null?"fehlt":p.k==="ok"?"":p.t])}
+  return "\uFEFF"+R.map(r=>r.map(q).join(";")).join("\r\n")+"\r\n"}
+function pruefDatei(t){
+  let o;try{o=JSON.parse(t.replace(/^\uFEFF/,""))}catch{throw Error("Die Datei ist keine lesbare Zählerliste.")}
+  if(o?.format!==FORMAT)throw Error("Die Datei ist keine Zählerliste dieser App.");
+  if(o.version!==1)throw Error("Die Datei stammt aus einer neueren Fassung der App.");
+  const tagOk=s=>typeof s==="string"&&/^\d{4}-\d\d-\d\d$/.test(s)&&!isNaN(new Date(s+"T12:00")),txt=(s,n)=>typeof s==="string"?s.slice(0,n):"",num=v=>typeof v==="number"&&isFinite(v)?v:null;
+  if(!tagOk(o.stichtag))throw Error("In der Datei fehlt der Stichtag.");
+  if(!Array.isArray(o.haeuser)||!o.haeuser.length)throw Error("In der Datei steht kein Haus.");
+  const ids=new Set,st={},eind=i=>{if(typeof i!=="string"||!/^[\w-]{1,60}$/.test(i)||ids.has(i))throw Error("Eine Kennung in der Datei fehlt oder kommt doppelt vor: "+i);ids.add(i);return i};
+  const haeuser=o.haeuser.map(h=>({id:eind(h?.id),name:txt(h.name,80)||"Haus",zaehler:(Array.isArray(h.zaehler)?h.zaehler:[]).map(z=>{
+    const id=eind(z?.id);if(!Object.hasOwn(ART,z.art))throw Error(`Unbekannte Zählerart bei „${txt(z.name,60)}“.`);
+    const v=z.vorher,vorher=v&&num(v.stand)!=null&&tagOk(v.datum)?{datum:v.datum,stand:v.stand,verbrauch:num(v.verbrauch)}:null;
+    if(v&&!vorher)throw Error(`Der alte Stand bei „${txt(z.name,60)}“ ist unvollständig.`);
+    const n={id,bereich:txt(z.bereich,40),name:txt(z.name,60)||ART[z.art][0],art:z.art,einheit:txt(z.einheit,8)||ART[z.art][1],nummer:txt(z.nummer,40),hinweis:txt(z.hinweis,200),abgleich:z.abgleich!==false,eichjahr:num(z.eichjahr),vorher};if(gast)n.fotoPflicht=z.fotoPflicht===true;
+    const a=z.ablesung,off=z.offen,beiwerk=x=>({notiz:txt(x.notiz,500),bilder:(Array.isArray(x.fotos)?x.fotos:[]).filter(n=>typeof n==="string").map(n=>n.normalize("NFC")),ts:Date.now()});
+    if(a&&num(a.stand)!=null)st[id]={roh:String(a.stand).replace(".",","),wert:a.stand,am:txt(a.abgelesenAm,16)||jetzt(),gesch:!!a.geschaetzt,...beiwerk(a)};
+    else if(off&&typeof off==="object")st[id]=beiwerk(off);
+    return n})}));
+  return{D:{stichtag:o.stichtag,haeuser},st,m:o.probelauf?"probe":"echt",erstellt:txt(o.erstellt,16)}}
+const schiefgegangen=t=>frage("Das hat nicht geklappt",t,[["OK",1,"h"]]);
+/* Einzelne Liste oder das ganze Paket mit Fotos */
+async function ladeDatei(f){
+  if(await f.slice(0,2).text()!=="PK"){if(f.size>5e6){toast("Die Datei ist zu groß für eine Zählerliste.");return}await laden(await f.text());return}
+  let text,L;try{L=await unzip(f);for(const[n,hol]of L)if(/\.json(\.txt)?$/i.test(n)){text=await(await hol()).text();if(text.includes(FORMAT))break}}catch{await schiefgegangen("Das Paket ist beschädigt oder unvollständig. Bitte noch einmal laden.");return}
+  if(!text)await schiefgegangen("In dem Paket steckt keine Ablesung.");else await laden(text,new Map(L))}
+async function laden(text,bilder){
+  let n;try{n=pruefDatei(text)}catch(e){await schiefgegangen(e.message);return}
+  const nz=n.D.haeuser.reduce((s,h)=>s+h.zaehler.length,0),ns=Object.values(n.st).filter(e=>e.wert!=null).length,anders=D&&D.stichtag!==n.D.stichtag,belegt=D?alle().filter(z=>hat(z.id,"probe")||hat(z.id,"echt")):[],alt=belegt.length>0;
+  let t=`${n.D.haeuser.length} ${n.D.haeuser.length===1?"Haus":"Häuser"}, ${nz} Zähler, Stichtag ${deTag(n.D.stichtag)}.`+(ns?`\n${ns} Stände (${n.m==="probe"?"Probelauf":"echte Ablesung"}) sind enthalten.`:"");
+  if(alt)t+=anders?"\n\nAchtung: Die Datei gehört zu einem anderen Stichtag. Alle Stände und Fotos auf diesem Gerät werden gelöscht.":ns?"\n\nVorhandene Stände werden durch die Stände aus der Datei ersetzt.":"\n\nDeine schon eingetragenen Stände bleiben erhalten.";
+  const ids=new Set(n.D.haeuser.flatMap(h=>h.zaehler.map(z=>z.id))),weg=anders?[]:belegt.filter(z=>!ids.has(z.id));
+  if(weg.length)t+=`\n\nAchtung: In der Datei ${weg.length===1?"fehlt ein Zähler, zu dem es hier schon Einträge gibt. Sie werden":"fehlen "+weg.length+" Zähler, zu denen es hier schon Einträge gibt. Diese Einträge werden"} gelöscht: ${weg.slice(0,5).map(z=>z.bereich+", "+z.name).join("; ")}${weg.length>5?" …":""}.`;
+  if(alt&&(anders||weg.length)&&ungesendet())t+=" Die Ablesung ist noch nicht oder nicht vollständig gesendet.";
+  const um=D?n.D.haeuser.flatMap(h=>h.zaehler).filter(z=>{const a=zVon(z.id);return a&&(a.name!==z.name||a.bereich!==z.bereich)}).length:0;if(um)t+=`\n\n${um===1?"1 Bezeichnung wird":um+" Bezeichnungen werden"} durch die aus der Datei ersetzt.`;
+  if(D&&await frage("Zählerliste ersetzen?",t,[["Ersetzen",1,anders&&alt||weg.length?"w":"h"],["Abbrechen",0]])!==1)return;
+  if(anders){await fotosWeg("probe");await fotosWeg("echt");S={probe:{},echt:{}};G={probe:null,echt:null}}
+  D=n.D;for(const id in n.st){const{bilder:B,...e}=n.st[id],hier=S[n.m][id],fotos=hier?.fotos||[];
+    if(bilder&&!fotos.length)for(const b of B)try{const hol=bilder.get(b);if(!hol)continue;const k=`${n.m}/${id}/${Date.now()}-${fotos.length}`;await fotoPut(k,new Blob([await hol()],{type:"image/jpeg"}));fotos.push(k)}catch{}
+    S[n.m][id]=e.wert==null&&hier?{...hier,notiz:hier.notiz||e.notiz,fotos}:{...e,fotos}}
+  for(const m of ["probe","echt"])for(const id in S[m])if(!zVon(id)){for(const k of S[m][id].fotos||[])await fotoDel(k).catch(()=>{});delete S[m][id]}
+  modus=ns?n.m:standardModus();if(!sichern())return;navigator.storage?.persist?.().catch(()=>{});
+  geh("");toast(`${nz} Zähler geladen${ns?`, ${ns} Stände übernommen`:""}.`)}
+/* Teilen über das iPhone-Menü; sonst als Datei speichern. Nimmt die erste Fassung, die das Gerät annimmt, und liefert ihre Nummer */
+const alsText=L=>L.map(f=>f.name.endsWith(".json")?new File([f],f.name+".txt",{type:"text/plain"}):f);
+async function teile(fassungen,titel){
+  if(matchMedia("(pointer:coarse)").matches&&navigator.canShare){
+    for(const[i,L]of fassungen.entries())if(navigator.canShare({files:L})){try{await navigator.share({files:L,title:titel});return i+1}catch(e){if(e.name==="AbortError")return 0;break}}}
+  await herunterladen(fassungen[0]);
+  return 1}
+async function herunterladen(L){
+  for(const f of L){const a=document.createElement("a");a.href=URL.createObjectURL(f);a.download=f.name;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),60000);await new Promise(r=>setTimeout(r,300))}}
+/* Im Namen steht der Tag der letzten Ablesung, nicht der Stichtag */
+const ablesetag=()=>alle().map(z=>E(z.id)).filter(e=>e.wert!=null&&/^\d{4}-\d\d-\d\d/.test(e.am)).map(e=>e.am.slice(0,10)).sort().at(-1)||heute(),
+  dateiName=()=>`${modus==="probe"?"Probelauf":"Ablesung"}${gast?"_"+slug(X.titel).slice(0,60):""}_${ablesetag()}`,ungesendet=()=>{const L=alle().filter(z=>hat(z.id,"echt"));return L.length>0&&(!G.echt||L.some(z=>(S.echt[z.id].ts||0)>G.echt.ts))};
+const jsonDatei=n=>new File([JSON.stringify(ablesung(),null,1)],n+".json",{type:"application/json"});
+/* Alles in einer Datei: JSON für die PC-App, Tabelle für Excel und der Ordner „Fotos“ */
+async function packen(){
+  const n=dateiName(),ts=Date.now(),J=jsonDatei(n),C=new File([csv()],n+".csv",{type:"text/csv"}),F=gast?await fotosLesen():[];
+  if(!gast)for(const[k,name]of fotoNamen()){const b=await fotoGet(k).catch(()=>null);if(b)F.push(new File([b],name,{type:"image/jpeg"}))}
+  const z=new File([await zip([[J.name,J],[C.name,C],...F.map(f=>["Fotos/"+f.name,f])])],n+".zip",{type:"application/zip"});
+  return{n,ts,z,einzeln:[J,C,...F],fotos:F.length}}
+
+/* ---------- Dialog ---------- */
+function frage(titel,text,knoepfe,bild){return new Promise(r=>{
+  const d=document.createElement("dialog");d.innerHTML=(bild?`<img src="${bild}" alt="Zählerfoto">`:"")+`<div class="t"><h2>${esc(titel)}</h2><p>${esc(text)}</p></div><div class="k">${knoepfe.map(([t,,k],i)=>`<button type="button" class="kn ${k||""}" data-i="${i}">${esc(t)}</button>`).join("")}</div>`;
+  let w=0;d.onclick=e=>{const b=e.target.closest("[data-i]");if(b){w=knoepfe[b.dataset.i][1];d.close()}};d.onclose=()=>{d.remove();r(w)};document.body.append(d);d.showModal()})}
+
+/* ---------- Seiten ---------- */
+const zeile=(ziel,titel,klein="",rechts="",kl="")=>`<button type="button" class="zl ${kl}" data-geh="${ziel}"><div><b>${esc(titel)}</b>${klein?`<small>${klein}</small>`:""}</div>${rechts}</button>`;
+const nav=(ziel,t,r="")=>`<div class="nav"><button type="button" data-geh="${ziel}">${esc(t)}</button>${r}</div>`;
+const pTag=()=>modus==="probe"?`<span class="probe">Probelauf</span>`:"";
+const stat=z=>{const e=E(z.id),p=pruefe(z,e);return !e.roh?["","offen"]:p.k==="ok"?["ok",fmt(e.wert,dez(z))+(e.gesch?" ca.":"")]:[p.k,"prüfen"]};
+const istIOS=/iPhone|iPad|iPod/.test(navigator.userAgent)||navigator.platform==="MacIntel"&&navigator.maxTouchPoints>1,vomHome=navigator.standalone===true||matchMedia("(display-mode: standalone)").matches;
+let offline="";
+const ladeZeile=t=>`<label class="zl tint"><div><b>${t}</b><small>Datei aus „Dateien“ oder einer E-Mail</small></div><input type="file" class="weg" id="datei" accept=".json,.txt,.zip,application/json,text/plain,application/zip"></label>`;
+const fussnote=()=>`<p class="fuss" id="offline">${offline?offline+" ":""}Version ${VERSION}. Alle Eingaben bleiben auf diesem Gerät, bis du sie sendest.</p>`;
+/* ---------- Einladung: Eine andere Person liest nur ihre Zähler ab. Der Link endet auf „#e1=Geheimnis@Briefkasten“ ----------
+   Aus dem Geheimnis entstehen Kennung und Schlüssel. Es bleibt in der Adresse hinter #, also auf dem Gerät.
+   Gegenstück in der PC-App: Kryptobox.java, Briefkasten: briefkasten.js */
+let paket=null,zugang=null,sendet=false,problem=null,problemAm=0,zuletzt="";
+const melde=t=>{problem=t;problemAm=Date.now()},mitHinweis=t=>Object.assign(Error(t),{hinweis:t});
+const MELDEN="melde dich bei der Person, die dir den Link geschickt hat.",te=s=>new TextEncoder().encode(s);
+const ausB64=s=>Uint8Array.from(atob(s.replace(/-/g,"+").replace(/_/g,"/")),c=>c.charCodeAt(0)),zuB64=b=>btoa(String.fromCharCode(...new Uint8Array(b))).replace(/\+/g,"-").replace(/\//g,"_").replace(/=+$/,"");
+async function hkdf(ikm,salz,info,n){const k=await crypto.subtle.importKey("raw",ikm,"HKDF",false,["deriveBits"]);return new Uint8Array(await crypto.subtle.deriveBits({name:"HKDF",hash:"SHA-256",salt:salz,info:te(info)},k,n*8))}
+const aes=(roh,zweck)=>crypto.subtle.importKey("raw",roh,"AES-GCM",false,[zweck]);
+/* Verschlüsselt für die PC-App: Nur sie hat den passenden privaten Schlüssel */
+async function verschluesseln(b){
+  const P={name:"ECDH",namedCurve:"P-256"},paar=await crypto.subtle.generateKey(P,false,["deriveBits"]),ziel=await crypto.subtle.importKey("raw",ausB64(X.schluessel),P,false,[]);
+  const einmal=new Uint8Array(await crypto.subtle.exportKey("raw",paar.publicKey)),geteilt=new Uint8Array(await crypto.subtle.deriveBits({name:"ECDH",public:ziel},paar.privateKey,256));
+  const k=await aes(await hkdf(geteilt,einmal,"nka-sendung-1 "+zugang.k,32),"encrypt"),iv=crypto.getRandomValues(new Uint8Array(12));
+  return new Blob([Uint8Array.of(1),einmal,iv,await crypto.subtle.encrypt({name:"AES-GCM",iv,additionalData:te(zugang.k)},k,await b.arrayBuffer())])}
+async function briefkasten(pfad,o={},ms=20000){const c=new AbortController,t=setTimeout(()=>c.abort(),ms);try{const a=await fetch(zugang.url+pfad,{cache:"no-store",referrerPolicy:"no-referrer",...o,signal:c.signal});return{status:a.status,...await a.json()}}finally{clearTimeout(t)}}
+
+const wort=s=>(s||"").trim().length>2,mitFoto=e=>(e.fotos||[]).length>0;
+/* Erledigt: Stand mit allem, was Pflicht ist, oder eine Begründung, warum es nicht geht */
+const fertig=z=>{const e=E(z.id);return e.zu!=null?wort(e.zu):e.wert!=null&&(!z.fotoPflicht||mitFoto(e)||wort(e.ohneFoto))};
+const fotoFehlt=(z,e)=>gast&&z.fotoPflicht&&e.wert!=null&&!mitFoto(e)&&!wort(e.ohneFoto);
+const aenderung=()=>Math.max(0,...alle().map(z=>E(z.id).ts||0)),begonnen=()=>alle().some(z=>hat(z.id)||E(z.id).zu!=null);
+const ortszeit=t=>{const d=new Date(t);return `${tag(d)}T${p2(d.getHours())}:${p2(d.getMinutes())}:${p2(d.getSeconds())}`};
+
+/* Fotos für das Paket. Fehlt eines oder ist es unlesbar, geht nichts still ohne es hinaus: Es fällt aus den Eingaben, damit die Person es neu aufnehmen kann */
+async function fotosLesen(){
+  const F=[],weg=[];
+  for(const[k,name]of fotoNamen()){
+    let b=null;
+    for(let i=0;i<2&&!b;i++){let f;try{f=await fotoGet(k)}catch{throw mitHinweis("Die Fotos lassen sich gerade nicht lesen. Bitte schließe die Seite und öffne den Link noch einmal.")}
+      if(!f)break;try{b=await f.arrayBuffer()}catch{idbP=null}}
+    if(b)F.push(new File([b],name,{type:"image/jpeg"}));else weg.push(k)}
+  const Z=alle().filter(z=>(E(z.id).fotos||[]).some(k=>weg.includes(k)));
+  for(const z of Z)setze(z.id,{fotos:E(z.id).fotos.filter(k=>!weg.includes(k))});
+  if(Z.length)throw mitHinweis(`${weg.length===1?"Ein Foto ist":"Fotos sind"} auf diesem Handy nicht mehr lesbar: ${Z.map(z=>z.bereich+", "+z.name).join("; ")}. Bitte dort neu aufnehmen.`);
+  return F}
+
+/* Gesendet und seitdem nicht geändert */
+const gesendet=()=>!!G.echt&&aenderung()<=G.echt.ts;
+async function eingabenWeg(){await fotosWeg("echt");S.echt={};paket=null;sichern()}
+
+/* Holt die Zählerliste. Eigene Eingaben bleiben dabei immer erhalten */
+async function holen(){
+  let a,n,e;try{a=await briefkasten("/einladung/"+zugang.k)}catch{return"netz"}
+  if((a.status===404||a.status===410)&&a.zustand){if(a.status===404&&!D)return"unbekannt";X={...X,weg:true};if(gesendet()&&!G.echt.mail)await eingabenWeg();sichern();return"weg"}
+  if(a.status!==200||typeof a.liste!=="string")return"netz";
+  try{const b=ausB64(a.liste),t=new TextDecoder().decode(await crypto.subtle.decrypt({name:"AES-GCM",iv:b.slice(0,12),additionalData:te(zugang.k)},await aes(zugang.liste,"decrypt"),b.slice(12)));
+    n=pruefDatei(t);e=JSON.parse(t).einladung;if(typeof e?.schluessel!=="string")throw 0}catch{return"kaputt"}
+  const s=(k,l)=>typeof e[k]==="string"?e[k].slice(0,l):"",t=k=>/^\d{4}-\d\d-\d\d$/.test(e[k])?e[k]:n.D.stichtag;
+  X={anlass:s("anlass",20),titel:s("titel",120),empfaenger:s("empfaenger",100),absender:s("absender",200),mail:s("mail",200),hinweis:s("hinweis",1000),schluessel:s("schluessel",200),von:t("von"),bis:t("bis")};
+  D=n.D;modus="echt";sichern();
+  if(cur){cur=zVon(cur.id)||null;if(cur&&$("#w"))bilder(cur)}
+  return"ok"}
+function karte(titel,text,mehr=""){app.innerHTML=`<h1>Zähler ablesen</h1><div class="karte"><h2>${esc(titel)}</h2><p>${esc(text)}</p></div>${mehr}`}
+const nochmal=`<button type="button" class="kn h" data-tu="gastStart">Noch einmal versuchen</button>`;
+async function gastStart(){
+  const v=link[1],t=link[2].replace(/%40/g,"@").replace(/[.,;:!?)>\]"'”“]+$/,"").split("@"),g=t[0],host=(t[1]||"").toLowerCase();
+  if(v!=="1"){
+    /* Link einer neueren Fassung: Programm einmal am Zwischenspeicher vorbei holen */
+    try{if(sessionStorage.getItem("neu")!==v){sessionStorage.setItem("neu",v);const a=await fetch("./",{cache:"reload"});if(a.ok&&!a.redirected){if("caches"in self&&await caches.has("ablesung-1"))await(await caches.open("ablesung-1")).put("./",a);location.reload();return}}}catch{}
+    karte("Dieser Link braucht eine neuere Fassung","Bitte schließe die Seite und öffne den Link in ein paar Minuten noch einmal. Hilft das nicht, "+MELDEN);return}
+  if(!/^[\w-]{22}$/.test(g)||t.length!==2||!(/^[a-z0-9-]+(\.[a-z0-9-]+)*\.workers\.dev$/.test(host)||host===location.host)){karte("Der Link ist unvollständig","Bitte öffne ihn noch einmal direkt aus der Nachricht. Hilft das nicht, "+MELDEN);return}
+  if(!self.crypto?.subtle||!self.indexedDB){karte("Dieser Browser kann das nicht","Bitte öffne den Link mit Safari oder Chrome auf einem aktuellen Handy.");return}
+  if(!zugang){
+    const a=(z,n)=>hkdf(ausB64(g),new Uint8Array(0),"nka-einladung-1 "+z,n),k=zuB64(await a("kennung",16));
+    zugang={k,senden:zuB64(await a("senden",32)),liste:await a("liste",32),url:(host===location.host?location.protocol:"https:")+"//"+host};KEY="ablesung-e-"+k;
+    nachladen();navigator.storage?.persist?.().catch(()=>{})}
+  if(D)zeige();else karte("Einen Moment …","Die Zählerliste wird geholt.");
+  const war=!!D&&!X?.weg,r=await holen();
+  if(D){if(!war||!cur||X?.weg)zeige();return}
+  r==="unbekannt"?karte("Diese Einladung ist hier nicht bekannt","Ist sie gerade erst verschickt worden, dauert es manchmal ein, zwei Minuten. Sonst gilt sie nicht mehr: Dann "+MELDEN,nochmal)
+  :r==="weg"?karte("Diese Einladung gilt nicht mehr","Bitte "+MELDEN)
+  :r==="kaputt"?karte("Der Link ist unvollständig","Bitte öffne ihn noch einmal direkt aus der Nachricht. Hilft das nicht, "+MELDEN)
+  :karte("Keine Verbindung","Zum ersten Öffnen braucht die Seite Internet. Danach funktioniert sie auch ohne Netz.",nochmal)}
+/* Der Link kann in mehreren Tabs offen sein: Es gilt immer, was zuletzt gespeichert wurde */
+function nachladen(){let t=null;try{t=localStorage.getItem(KEY)}catch{}if(!t||t===zuletzt)return false;try{const g=JSON.parse(t);D=g.D;S=g.S;G=g.G;X=g.X;modus="echt";zuletzt=t;return true}catch{return false}}
+if(gast){
+  addEventListener("storage",e=>{if(zugang&&e.key===KEY&&nachladen()){cur=null;app.innerHTML="";zeige()}});
+  document.addEventListener("visibilitychange",()=>{if(document.hidden||!zugang||sendet)return;if(nachladen()){cur=null;app.innerHTML="";zeige()}else if(D&&!cur)holen().then(()=>{if(!cur&&!sendet)zeige()})})}
+
+/* Nur das iPhone teilt ZIP-Dateien. Android lehnt sie erst beim Teilen ab, und ein zweiter Versuch ist dann nicht mehr erlaubt.
+   Dort gehen deshalb gleich die einzelnen Dateien hinaus, höchstens zehn. Klappt das Teilen nicht, wird das Paket gespeichert */
+async function perMail(p){
+  const L=istIOS?[p.z]:alsText(p.einzeln.filter(f=>!f.name.endsWith(".csv")));
+  if((istIOS||matchMedia("(pointer:coarse)").matches&&L.length<=10)&&navigator.canShare?.({files:L}))
+    try{await navigator.share({files:L,title:"Zählerablesung "+X.titel});return"geteilt"}catch(e){if(e.name==="AbortError")return""}
+  await herunterladen([p.z]);return"gespeichert"}
+const mailWeg=()=>!X.mail?"":`<p class="cap">Oder per E-Mail schicken</p><div class="gr"><div class="zl"><div><b>${esc(X.mail)}</b><small>Adresse kopieren und in der E-Mail als Empfänger einfügen</small></div><button type="button" class="kopie" data-tu="mailadresse">Kopieren</button></div><button type="button" class="zl tint" data-tu="mail"${paket?"":" disabled"}><div><b>Paket teilen und ${istIOS?"„Mail“":"die E-Mail-App"} wählen</b><small>Per E-Mail ist das Paket nicht verschlüsselt.</small></div></button></div>`;
+function gastSeite(){
+  if(aenderung()>Math.min(paket?.ts??1/0,problem?problemAm:1/0)){paket=null;problem=null} // Was vor der letzten Änderung war, gilt nicht mehr
+  if(X.weg){
+    /* Noch nicht Gesendetes geht nie verloren: Es bleibt liegen und lässt sich weiter per E-Mail schicken */
+    const rest=begonnen()&&(!gesendet()||G.echt.mail);karte("Diese Einladung gilt nicht mehr","Bitte "+MELDEN+(rest?gesendet()?" Per E-Mail hast du die Ablesung schon übergeben.":" Deine Eingaben bleiben auf diesem Handy gespeichert.":""),rest?(problem?`<p class="hin" role="alert" style="margin:0 0 12px">${esc(problem)}</p>`:"")+mailWeg():"");
+    if(rest&&X.mail&&!paket)packen().catch(packen).then(p=>{paket=p;if(X.weg&&!cur)gastSeite()}).catch(e=>toast(e.hinweis||"Das Paket ließ sich nicht erstellen."));return}
+  const L=alle(),off=L.filter(z=>!fertig(z)),g=G.echt,neu=!gesendet(),leer=!!g&&!begonnen(),los=leer?null:off[0],zeit=X.von===X.bis?`am ${deTag(X.von)}`:`zwischen dem ${deTag(X.von)} und dem ${deTag(X.bis)}`;
+  const anlass={auszug:`zum Auszug am ${deTag(D.stichtag)}`,einzug:`zum Einzug am ${deTag(D.stichtag)}`}[X.anlass]||"für die Nebenkostenabrechnung";
+  const st=z=>{const e=E(z.id);if(e.zu!=null)return wort(e.zu)?["warn","nicht zugänglich"]:["warn","Grund fehlt"];if(!e.roh)return leer?["ok","gesendet"]:mitFoto(e)?["warn","Stand fehlt"]:["","offen"];if(e.wert!=null&&!fertig(z))return["warn","Foto fehlt"];const p=pruefe(z,e);return p.stopp?["bad","prüfen"]:[p.k==="ok"?"ok":"warn",fmt(e.wert,dez(z))]};
+  const kopf=g&&!neu?`<div class="karte gut"><h2>${g.mail?"Per E-Mail übergeben":"Angekommen am "+deTag(g.am)+" um "+g.am.slice(11,16)+" Uhr"}</h2><p>${g.mail?"Ob die E-Mail angekommen ist, kann diese Seite nicht sehen. Falls sie noch im Entwurf liegt, bitte abschicken.":"Danke! Du kannst die Seite jetzt schließen."} ${leer?"Deine Eingaben sind von diesem Handy gelöscht.":"Willst du etwas berichtigen, ändere es unten und sende noch einmal."}</p></div>`
+    :`<div class="karte"><h2>${X.empfaenger?"Hallo "+esc(X.empfaenger):"Hallo"}</h2><p>Bitte lies die Zähler ${esc(anlass)} ab, ${zeit}. ${L.length===1?"Es ist 1 Zähler":`Es sind ${L.length} Zähler, das dauert etwa ${Math.max(3,L.length)} Minuten`}.</p><p>Bitte am selben Tag senden. Bis dahin bleibt alles auf diesem Handy gespeichert.</p></div>`;
+  const knopf=sendet?`<button type="button" class="kn h" disabled>Wird gesendet …</button>`:los?`<button type="button" class="kn h" data-tu="los">${begonnen()?"Weiter bei "+esc(los.bereich+", "+los.name):"Los geht’s"}</button>`
+    :neu?`<button type="button" class="kn h" data-tu="abschicken">${problem?"Noch einmal versuchen":"Ablesung senden"}</button>`
+    :g.mail&&!leer?`<button type="button" class="kn" data-tu="abschicken">Doch direkt senden</button>`:"";
+  const hin=sendet?"":problem?`<p class="hin" role="alert" style="margin:0 0 12px">${esc(problem)}</p>`:los&&begonnen()?`<p class="fuss" style="margin:0 0 10px">${off.length===1?"1 Zähler fehlt":off.length+" Zähler fehlen"} noch. Danach kannst du senden.</p>`:g&&neu?`<p class="hin" style="margin:0 0 12px">Seit dem letzten Senden hat sich etwas geändert. Bitte noch einmal senden.</p>`:"";
+  app.innerHTML=`<h1>Zähler ablesen</h1><p class="cap" style="margin-top:-8px">${esc(X.titel)}</p>${kopf}${hin}${knopf}
+  ${problem&&!sendet&&!los&&(neu||g.mail)?mailWeg():""}
+  ${[...new Set(L.map(z=>z.bereich))].map(b=>`<p class="cap">${esc(b)}</p><div class="gr">${L.filter(z=>z.bereich===b).map(z=>{const[k,t]=st(z);return`<button type="button" class="zl pf" data-geh="z/${z.id}"><i class="punkt" style="--c:var(--${z.art})"></i><div><b>${esc(z.name)}</b>${z.nummer?`<small>Nr. ${esc(z.nummer)}</small>`:""}</div><em class="${k}">${t}</em></button>`}).join("")}</div>`).join("")}
+  ${g&&!neu&&!leer&&!sendet?`<div class="gr">${g.mail?"":`<button type="button" class="zl tint" data-tu="abschicken"><div><b>Noch einmal senden</b><small>Nur nötig, wenn du darum gebeten wirst.</small></div></button>`}<button type="button" class="zl tint" data-tu="eingabenLoeschen"><div><b>Eingaben von diesem Handy löschen</b><small>Die gesendete Ablesung bleibt davon unberührt.</small></div></button></div>`:""}
+  <p class="cap">Deine Daten</p><p class="fuss" style="margin-top:0">${X.absender?esc(X.absender)+" bekommt die Ablesung. ":""}${esc(X.hinweis)}</p>${fussnote()}`}
+
+/* Zeigt nur die Felder, die gerade Sinn haben */
+function gastFelder(){
+  const e=E(cur.id),z=cur,an=(id,x)=>{$(id).hidden=!x};
+  an("#ofz",z.fotoPflicht&&!mitFoto(e)&&e.zu==null);an("#oftz",z.fotoPflicht&&!mitFoto(e)&&e.zu==null&&e.ohneFoto!=null);an("#zuz",!e.roh);an("#zutz",!e.roh&&e.zu!=null);
+  $("#of").checked=e.ohneFoto!=null;$("#zu").checked=e.zu!=null;for(const[i,t]of[["#oft",e.ohneFoto],["#zut",e.zu]])if(document.activeElement!==$(i))$(i).value=t||"";
+  $("#w").disabled=e.zu!=null;$("#pflicht").textContent=z.fotoPflicht&&e.zu==null?"Pflicht. Zählwerk und Nummer sollen lesbar sein.":"Freiwillig"}
+async function abschicken(){
+  if(sendet)return;const off=alle().filter(z=>!fertig(z));if(off.length){geh("z/"+off[0].id);return}
+  sendet=true;problem=null;zeige();scrollTo(0,0);
+  const ohneNetz="Gerade gibt es keine Verbindung. Alles ist gespeichert. Öffne den Link noch einmal, sobald du wieder Netz hast, und tippe auf „Ablesung senden“, am besten noch heute.";
+  try{
+    const r=await holen();
+    if(r==="ok"&&alle().some(z=>!fertig(z))){toast("Es ist ein Zähler dazugekommen.");return}
+    if(r!=="weg"){
+      paket=null;paket=await packen();
+      if(r!=="ok")melde(r==="netz"?ohneNetz:"Der Briefkasten antwortet nicht wie erwartet. Bitte später noch einmal versuchen.");
+      else{const b=await verschluesseln(paket.z),a=await briefkasten("/sendung/"+zugang.k,{method:"POST",headers:{Authorization:"Bearer "+zugang.senden,"Content-Type":"application/octet-stream"},body:b},180000).catch(()=>null);
+        if(a?.status===201&&a.eingang){G.echt={ts:paket.ts,am:ortszeit(a.eingang)};sichern()}
+        else melde(a?a.meldung||"Der Briefkasten hat die Ablesung nicht angenommen. Bitte später noch einmal versuchen.":ohneNetz)}}
+  }catch(e){melde(e.hinweis||"Das Paket ließ sich nicht erstellen. Bitte schließe andere Apps, öffne den Link noch einmal und versuche es wieder.")}finally{sendet=false;if(!cur){zeige();scrollTo(0,0)}}}
+
+
+function start(){
+  if(istIOS&&!vomHome&&!trotzdem&&!D){app.innerHTML=`<h1>Zählerablesung</h1><div class="karte"><h2>Zuerst auf den Home-Bildschirm</h2><p>Nur dort startet die App ohne Netz und behält deine Daten zuverlässig.</p><ol><li>Unten auf „Teilen“ tippen, das Quadrat mit dem Pfeil. Je nach Ansicht steckt es hinter dem Seitenmenü.</li><li>Den Eintrag „Zum Home-Bildschirm“ wählen, je nach iOS-Fassung heißt er etwas anders.</li><li>„Als Web-App öffnen“ einschalten, falls es angezeigt wird, dann „Hinzufügen“.</li><li>Safari schließen und das neue Symbol „Ablesung“ öffnen.</li></ol></div><button type="button" class="kn" data-tu="trotzdem">Trotzdem hier verwenden</button>`;return}
+  if(!D){app.innerHTML=`<h1>Zählerablesung</h1><div class="karte"><h2>Welche Zähler liest du ab?</h2><p>Lade deine Zählerliste als Datei oder lege Häuser und Zähler hier selbst an.</p></div><div class="gr">${ladeZeile("Zählerliste laden")}<button type="button" class="zl tint" data-tu="einfuegen"><div><b>Aus der Zwischenablage einfügen</b></div></button><button type="button" class="zl tint" data-tu="selbst"><div><b>Selbst anlegen</b></div></button></div>${fussnote()}`;return}
+  const n=alle().filter(z=>da(z.id)).length,g=G[modus],neu=n&&(!g||alle().some(z=>(E(z.id).ts||0)>g.ts));
+  app.innerHTML=`<h1>Zählerablesung</h1><div class="seg">${["probe","echt"].map(m=>`<button type="button" data-modus="${m}" aria-pressed="${m===modus}">${esc(modusName(m))}</button>`).join("")}</div>
+  ${modus==="probe"?`<p class="hin" style="margin:-8px 0 16px">Zum Üben. Diese Stände bleiben getrennt von der echten Ablesung.</p>`:""}
+  ${D.haeuser.map(h=>{const k=h.zaehler.filter(z=>da(z.id)).length,l=h.zaehler.length;return `<button type="button" class="haus" data-geh="haus/${h.id}"><h2>${esc(h.name)}</h2><p><span>${k} von ${l} erfasst</span></p><div class="bal"><i style="width:${l?k/l*100:0}%"></i></div></button>`}).join("")}
+  <div class="gr" style="margin-top:20px">${zeile("senden","Prüfen und senden",!n?"Noch keine Stände erfasst":neu?(g?"Geändert seit dem letzten Senden":"Noch nicht gesendet"):"Gesendet am "+deZeit(g.am),neu?`<em class="warn">offen</em>`:n?`<em class="ok">erledigt</em>`:"","pf")}${zeile("liste","Zähler verwalten","Liste ändern, sichern, neues Jahr","","pf")}</div>${fussnote()}`}
+
+function hausSeite(h){
+  const off=h.zaehler.filter(z=>!da(z.id)),b=[...new Set(h.zaehler.map(z=>z.bereich))],los=off[0]||h.zaehler[0];
+  app.innerHTML=nav("","Übersicht",pTag())+`<h1>${esc(h.name)}</h1>
+  ${los?`<button type="button" class="kn h" data-geh="z/${los.id}">${!off.length?"Noch einmal durchgehen":off.length===h.zaehler.length?"Rundgang starten":"Weiter bei "+esc(los.bereich+", "+los.name)}</button>`:`<div class="karte"><p>Hier ist noch kein Zähler angelegt.</p></div>`}
+  ${b.map(x=>`<p class="cap">${esc(x)}</p><div class="gr">${h.zaehler.filter(z=>z.bereich===x).map(z=>{const[k,t]=stat(z);return `<button type="button" class="zl pf" data-geh="z/${z.id}"><i class="punkt" style="--c:var(--${z.art})"></i><div><b>${esc(z.name)}</b>${z.nummer?`<small>Nr. ${esc(z.nummer)}</small>`:""}</div><em class="${k}">${t}</em></button>`}).join("")}</div>`).join("")}`}
+
+let cur=null,gezeigt="";
+function zaehlerSeite(z,fokus){
+  if(!$("#w"))app.innerHTML=`<div class="nav"><button type="button" id="zurueck" data-geh=""></button><span id="pos"></span></div><div class="bal" style="margin:0"><i id="fort"></i></div>
+  <div class="kopf"><p class="ber"><i class="punkt"></i><span></span></p><h1></h1><p class="info"></p><p class="hin"></p></div>
+  <div class="werk"><input id="w" inputmode="decimal" autocomplete="off" autocorrect="off" enterkeyhint="next" placeholder="Stand eintragen" maxlength="16"><span aria-hidden="true"></span><i></i></div>
+  <div class="msg" id="msg" aria-live="polite"></div>
+  <div class="paar"><button type="button" class="kn" data-tu="vor" aria-label="Voriger Zähler">Zurück</button><label class="kn h" id="fk" for="foto" hidden>Foto aufnehmen</label><button type="button" class="kn" id="weiter" data-tu="weiter"></button></div>
+  <div class="gr"><label class="zl tint"><div><b>Foto aufnehmen</b>${gast?`<small id="pflicht"></small>`:""}</div><input type="file" class="weg" id="foto" accept="image/*" capture="environment"></label><div class="fotos"></div>${gast?`
+  <label class="feld" id="ofz"><span>Foto nicht möglich</span><input id="of" type="checkbox"></label><label class="feld" id="oftz"><textarea id="oft" rows="1" maxlength="300" aria-label="Warum ist kein Foto möglich?" placeholder="Warum? z. B. Kamera defekt"></textarea></label>
+  <label class="feld" id="zuz"><span>Zähler nicht zugänglich</span><input id="zu" type="checkbox"></label><label class="feld" id="zutz"><textarea id="zut" rows="1" maxlength="300" aria-label="Warum ist der Zähler nicht zugänglich?" placeholder="Warum? z. B. Keller abgeschlossen"></textarea></label>
+  <label class="feld"><textarea id="notiz" rows="1" maxlength="500" placeholder="Notiz, falls etwas auffällt"></textarea></label></div>`:`
+  <label class="feld"><span>Eichjahr</span><input id="eich" inputmode="numeric" maxlength="4" autocomplete="off" placeholder="z. B. 2023"></label>
+  <label class="feld"><span>Nur geschätzt</span><input id="gesch" type="checkbox"></label>
+  <label class="feld"><textarea id="notiz" rows="1" maxlength="500" placeholder="Notiz, z. B. Zähler getauscht"></textarea></label></div>`}`;
+  cur=z;gezeigt="";const h=hausVon(z.id),i=h.zaehler.indexOf(z),e=E(z.id);
+  $("#zurueck").textContent=gast?"Übersicht":h.name;$("#zurueck").dataset.geh=gast?"":"haus/"+h.id;$("#pos").textContent=`${i+1} von ${h.zaehler.length}`;$("#pos").className=modus==="probe"?"probe":"";if(modus==="probe")$("#pos").textContent="Probelauf, "+$("#pos").textContent;
+  $("#fort").style.width=(i+1)/h.zaehler.length*100+"%";
+  $(".kopf .punkt").style.setProperty("--c",`var(--${z.art})`);$(".ber span").textContent=z.bereich;$(".kopf h1").textContent=z.name;
+  $(".info").textContent=[z.nummer&&"Nr. "+z.nummer,z.vorher&&wann(z.vorher.datum).replace(/^./,c=>c.toUpperCase())+": "+fmt(z.vorher.stand,dez(z))+" "+z.einheit].filter(Boolean).join(" · ")||(gast?"":"Noch kein alter Stand");
+  $(".kopf .hin").textContent=z.hinweis;$(".kopf .hin").hidden=!z.hinweis;
+  const w=$("#w");w.value=e.roh||"";w.setAttribute("aria-label",`${z.bereich}, ${z.name}, neuer Stand in ${z.einheit}`);$(".werk i").textContent=z.einheit;
+  if(!gast){$("#eich").value=z.eichjahr??"";$("#gesch").checked=!!e.gesch}$("#notiz").value=e.notiz||"";$('[data-tu="vor"]').disabled=i===0;
+  bilder(z);anzeige(!!e.roh);scrollTo(0,0);if(fokus&&!e.roh&&!w.disabled)w.focus({preventScroll:true})}
+function anzeige(voll){
+  const e=E(cur.id),p=pruefe(cur,e),w=$("#weiter"),m=$("#msg"),zeig=voll||p.k==="ok";
+  const t=e.roh||"",k=t.search(/,|\.(?=\d*$)/),ov=$(".werk span");ov.innerHTML=k>=0&&dez(cur)>0?esc(t.slice(0,k+1))+`<em>${esc(t.slice(k+1))}</em>`:esc(t);
+  if(voll)gezeigt=cur.id+":"+t;
+  m.className="msg "+(zeig?p.k||"":"");m.innerHTML=zeig&&p.t?esc(p.t)+(p.fix!=null?`<button type="button" data-tu="fix">${fmt(p.fix,3)} übernehmen</button>`:""):"";
+  if(gast)gastFelder();
+  const offen=zeig&&(p.k==="warn"||p.k==="bad")&&!p.stopp,pflicht=!p.stopp&&!p.fix&&fotoFehlt(cur,e),ohne=pflicht||offen&&ohneFoto(cur,e),beleg=offen&&p.foto&&(e.fotos||[]).length>0;
+  if(pflicht){if(zeig)m.append(" Jetzt noch das Foto.")}else if(ohne)m.append(" Mach am besten ein Foto als Beleg.");
+  $("#fk").hidden=!ohne;$(".paar").classList.toggle("ohne",ohne);
+  w.textContent=!t?e.zu!=null?"Weiter":"Überspringen":pflicht?"Foto später":ohne?"Ohne Foto weiter":beleg?"Mit Foto weiter":offen?"Trotzdem weiter":"Weiter";w.className="kn "+(!t&&e.zu!=null?"h":!t||ohne?"":offen&&!beleg?"w":"h")}
+/* Meldung neu aufbauen, wenn sich Foto oder Haken ändern. Was noch nicht gezeigt wurde, bleibt verborgen */
+const auffrischen=()=>anzeige(gezeigt===cur.id+":"+(E(cur.id).roh||""));
+async function bilder(z){
+  const f=E(z.id).fotos||[],box=$(".fotos");box.innerHTML="";
+  for(const k of f){const b=await fotoGet(k).catch(()=>null);if(cur!==z||$(".fotos")!==box)return;if(!b)continue;const u=URL.createObjectURL(b),n=document.createElement("button");n.type="button";n.dataset.foto=k;n.setAttribute("aria-label","Foto ansehen");n.innerHTML=`<img src="${u}" alt="Zählerfoto">`;box.append(n)}}
+
+function senden(){
+  const block=D.haeuser.map(h=>{
+    const off=h.zaehler.filter(z=>!da(z.id)),auf=h.zaehler.filter(z=>da(z.id)&&pruefe(z,E(z.id)).k!=="ok"),a=abgleich(h),nurFoto=off.filter(z=>(E(z.id).fotos||[]).length);
+    const zl=(z,k)=>`<button type="button" class="zl pf" data-geh="z/${z.id}"><i class="punkt" style="--c:var(--${z.art})"></i><div><b>${esc(z.bereich+", "+z.name)}</b>${k==="bad"?`<small>${esc(pruefe(z,E(z.id)).t)}${ohneFoto(z,E(z.id))?" Noch ohne Foto.":""}</small>`:(E(z.id).fotos||[]).length?`<small>Foto ist da, der Stand fehlt noch.</small>`:""}</div><em class="${k?"warn":""}">${k?"prüfen":"fehlt"}</em></button>`;
+    let t=`<p class="cap">${esc(h.name)}</p><div class="gr">`;
+    t+=!off.length&&!auf.length?`<div class="zl"><div><b>Alle ${h.zaehler.length} Zähler erfasst</b></div><em class="ok">fertig</em></div>`:auf.map(z=>zl(z,"bad")).join("")+(off.length>4?nurFoto.map(z=>zl(z)).join("")+`<button type="button" class="zl pf" data-geh="haus/${h.id}"><div><b>${off.length} Zähler fehlen noch</b></div></button>`:off.map(z=>zl(z)).join(""));
+    if(a){const mx=Math.max(a.g,a.s,1),r=(n,v,c)=>`<div><span>${n}</span><b>${kurz(v)} m³</b></div><u style="--c:${c};width:${Math.max(0,Math.min(100,v/mx*100))}%"></u>`;
+      t+=a.fehlt?`<div class="zl"><div><small>Der Wasserabgleich erscheint, sobald alle Wasserzähler erfasst sind. Es fehlen noch ${a.fehlt}.</small></div></div>`:`<div class="ab zl" style="display:block">${r("Hauptwasseruhr",a.g,"var(--mut)")}${r("Summe der Wohnungen",a.s,"var(--kaltwasser)")}${r("Differenz",a.d,"var(--warmwasser)")}<small>${a.alt!=null?`Im Vorjahr betrug die Differenz ${kurz(a.alt)} m³.`:""}${a.d<-1?" Die Wohnungen haben zusammen mehr als die Hauptuhr. Bitte Stände prüfen.":""}</small></div>`}
+    return t+`</div>`}).join("");
+  const n=alle().filter(z=>da(z.id)).length,g=G[modus],of=alle().filter(z=>da(z.id)&&ohneFoto(z,E(z.id))).length;
+  app.innerHTML=nav("","Übersicht",pTag())+`<h1>Prüfen und senden</h1>${of?`<p class="hin" style="margin:0 0 12px">${of===1?"1 auffälliger Stand hat":of+" auffällige Stände haben"} noch kein Foto.</p>`:""}<button type="button" class="kn h" data-tu="senden" disabled>${modus==="probe"?"Probelauf senden":"Ablesung senden"}</button><p class="fuss">${g?`Zuletzt gesendet am ${deZeit(g.am)}. `:""}<span id="inhalt">${n?"Das Paket wird vorbereitet …":"Noch keine Stände erfasst."}</span></p>${block}<p class="cap">Falls das Senden nicht klappt</p><div class="gr"><button type="button" class="zl tint" data-tu="einzeln" disabled><div><b>Dateien einzeln senden</b><small>JSON, Tabelle und Fotos ohne ZIP</small></div></button><button type="button" class="zl tint" data-tu="kopieren"><div><b>Inhalt der JSON-Datei kopieren</b><small>Ohne Fotos</small></div></button></div>`;
+  /* Paket vorab bauen: Das Teilen-Menü geht nur auf, wenn es sofort nach dem Tippen kommt */
+  paket=null;const inhalt=$("#inhalt");if(n)packen().then(p=>{if(!inhalt.isConnected)return;paket=p;const mb=p.z.size/1e6;
+    inhalt.textContent=`Eine ZIP-Datei mit ${n===1?"1 Stand":n+" Ständen"} und ${p.fotos===1?"1 Foto":p.fotos+" Fotos"}, etwa ${mb<1?Math.ceil(p.z.size/1e3)+" KB":kurz(mb)+" MB"}. Die PC-App liest sie direkt ein.`+(mb>15?" Für viele E-Mail-Postfächer ist das zu groß. Wähle dann „In Dateien sichern“ und hole das Paket am PC über iCloud.":"");
+    for(const k of ["senden","einzeln"])$(`[data-tu="${k}"]`).disabled=false}).catch(()=>{if(inhalt.isConnected)inhalt.textContent="Das Paket konnte nicht erstellt werden. Kopiere unten den Inhalt der JSON-Datei."})}
+
+function liste(){
+  app.innerHTML=nav("","Übersicht")+`<h1>Zähler verwalten</h1><div class="gr"><label class="feld"><span>Stichtag</span><input type="date" id="stichtag" value="${D.stichtag}"></label></div>
+  ${D.haeuser.map(h=>`<p class="cap">${esc(h.name)}</p><div class="gr">${h.zaehler.map(z=>`<button type="button" class="zl pf" data-geh="lz/${z.id}"><i class="punkt" style="--c:var(--${z.art})"></i><div><b>${esc(z.bereich+", "+z.name)}</b>${z.nummer?`<small>Nr. ${esc(z.nummer)}</small>`:""}</div></button>`).join("")}<button type="button" class="zl tint" data-geh="ln/${h.id}"><div><b>Zähler hinzufügen</b></div></button><button type="button" class="zl tint" data-geh="lh/${h.id}"><div><b>Haus umbenennen oder löschen</b></div></button></div>`).join("")}
+  <div class="gr" style="margin-top:20px"><button type="button" class="zl tint" data-tu="haus"><div><b>Haus hinzufügen</b></div></button></div>
+  <p class="cap">Datei</p><div class="gr">${ladeZeile("Zählerliste, Paket oder Sicherung laden")}<button type="button" class="zl tint" data-tu="einfuegen"><div><b>Aus der Zwischenablage einfügen</b></div></button><button type="button" class="zl tint" data-tu="sicherung"><div><b>Sicherung speichern</b><small>Liste und Stände, ohne Fotos</small></div></button></div>
+  <p class="cap">Jahr</p><div class="gr"><button type="button" class="zl tint" data-tu="jahr"><div><b>Neues Jahr beginnen</b><small>Die neuen Stände werden zu alten Ständen</small></div></button><button type="button" class="zl tint" data-tu="probeweg"><div><b>Probelauf leeren</b></div></button><button type="button" class="zl rot" data-tu="alles"><div><b>Alles auf diesem Gerät löschen</b></div></button></div>`}
+function hausForm(h){app.innerHTML=nav("liste","Zähler verwalten")+`<h1>Haus</h1><div class="gr"><label class="feld"><span>Name</span><input id="hname" maxlength="80" value="${esc(h.name)}"></label></div><button type="button" class="kn" style="margin-top:20px;color:var(--bad)" data-tu="hausweg" data-id="${h.id}">Haus löschen</button>`}
+function zForm(z,h){
+  const v=z?.vorher,b=[...new Set(h.zaehler.map(x=>x.bereich))],zahl=(x,d)=>x==null?"":fmt(x,d).replace(/\./g,""),d=z?dez(z):3;
+  app.innerHTML=nav("liste","Zähler verwalten")+`<h1>${z?"Zähler ändern":"Neuer Zähler"}</h1><form id="zf" data-h="${h.id}" data-z="${z?.id||""}"><div class="gr">
+  <label class="feld"><span>Bereich</span><input name="bereich" list="ber" maxlength="40" required placeholder="z. B. EG" value="${esc(z?.bereich)}"></label><datalist id="ber">${b.map(x=>`<option value="${esc(x)}">`).join("")}</datalist>
+  <label class="feld"><span>Name</span><input name="name" maxlength="60" required placeholder="z. B. Bad, Warmwasser" value="${esc(z?.name)}"></label>
+  <label class="feld"><span>Art</span><select name="art">${Object.keys(ART).map(a=>`<option value="${a}"${a===z?.art?" selected":""}>${ART[a][0]}</option>`).join("")}</select></label>
+  <label class="feld"><span>Einheit</span><input name="einheit" maxlength="8" required value="${esc(z?.einheit||"m³")}"></label>
+  <label class="feld"><span>Nummer</span><input name="nummer" maxlength="40" autocomplete="off" value="${esc(z?.nummer)}"></label>
+  <label class="feld"><span>Eichjahr</span><input name="eichjahr" inputmode="numeric" maxlength="4" autocomplete="off" value="${z?.eichjahr??""}"></label></div>
+  <p class="cap">Alter Stand</p><div class="gr"><label class="feld"><span>Datum</span><input type="date" name="datum" value="${v?.datum||String(D.stichtag.slice(0,4)-1)+D.stichtag.slice(4)}"></label>
+  <label class="feld"><span>Stand</span><input name="stand" inputmode="decimal" autocomplete="off" value="${zahl(v?.stand,d)}"></label>
+  <label class="feld"><span>Verbrauch im Vorjahr</span><input name="verbrauch" inputmode="decimal" autocomplete="off" value="${zahl(v?.verbrauch,0)}"></label></div>
+  <p class="cap">Sonstiges</p><div class="gr"><label class="feld"><span>Im Wasserabgleich</span><input type="checkbox" name="abgleich"${z?.abgleich===false?"":" checked"}></label>
+  <label class="feld"><textarea name="hinweis" rows="1" maxlength="200" placeholder="Hinweis beim Ablesen, z. B. wo er sitzt">${esc(z?.hinweis)}</textarea></label></div>
+  <button class="kn h" style="margin-top:20px">Sichern</button></form>${z?`<div class="gr" style="margin-top:20px"><button type="button" class="zl tint" data-tu="hoch" data-id="${z.id}"><div><b>Im Rundgang nach vorn</b></div></button><button type="button" class="zl tint" data-tu="runter" data-id="${z.id}"><div><b>Im Rundgang nach hinten</b></div></button><button type="button" class="zl rot" data-tu="zweg" data-id="${z.id}"><div><b>Zähler löschen</b></div></button></div>`:""}`}
+
+/* ---------- Navigation (Zurück-Wischen funktioniert) ---------- */
+function zeige(fokus){
+  if(gast){const[s,id]=location.hash.slice(link[0].length+1).split("/"),z=s==="z"&&D&&!X.weg&&zVon(id);cur=null;if(z)zaehlerSeite(z,fokus);else if(D)gastSeite();return}
+  const[s,id]=decodeURIComponent(location.hash.slice(2)).split("/");cur=null;
+  if(!D||!s){start();return}
+  const z=(s==="z"||s==="lz")&&zVon(id),h=(s==="haus"||s==="lh"||s==="ln")&&hVon(id);
+  if(s==="z"&&z){zaehlerSeite(z,fokus);return}
+  if(s==="haus"&&h)hausSeite(h);else if(s==="senden")senden();else if(s==="liste")liste();else if(s==="lh"&&h)hausForm(h);else if(s==="ln"&&h)zForm(null,h);else if(s==="lz"&&z)zForm(z,hausVon(id));else start()}
+function geh(ziel,ersetzen){history[ersetzen?"replaceState":"pushState"](null,"",gast?link[0]+(ziel?"/"+ziel:""):ziel?"#/"+ziel:location.pathname+location.search);if(!ziel.startsWith("z/"))app.innerHTML="";zeige(true);if(!ziel.startsWith("z/"))scrollTo(0,0)}
+addEventListener("popstate",()=>{if((location.hash.match(/^#e\d+=[^/]*/)||[])[0]!==link?.[0]){location.reload();return}app.innerHTML="";zeige()});
+
+/* ---------- Bedienung ---------- */
+function weiter(){
+  const e=E(cur.id),p=pruefe(cur,e),h=hausVon(cur.id),n=h.zaehler[h.zaehler.indexOf(cur)+1];
+  if(gast)for(const[i,t]of[["#zut",e.roh?null:e.zu],["#oft",fotoFehlt(cur,e)?e.ohneFoto:null]])if(t!=null&&!wort(t)){toast("Bitte kurz eintragen, warum es nicht geht.");$(i).focus();return}
+  if(document.activeElement===$("#w")&&!p.stopp&&fotoFehlt(cur,e)){anzeige(true);$("#w").blur();return}
+  if(e.roh&&(p.stopp||(p.k!=="ok"&&gezeigt!==cur.id+":"+e.roh))){anzeige(true);if(p.stopp)$("#w").focus();else if(ohneFoto(cur,e)||fotoFehlt(cur,e))$("#w").blur();return}
+  if(n)geh("z/"+n.id,true);else if(gast){geh("",true);toast(alle().every(fertig)?"Alles erledigt. Jetzt nur noch senden.":"Ein paar Angaben fehlen noch.")}else{const off=h.zaehler.filter(z=>!da(z.id)).length;geh("haus/"+h.id,true);toast(off?`Rundgang beendet, ${off} ${off===1?"Zähler ist":"Zähler sind"} noch offen.`:"Alle Zähler in diesem Haus sind erfasst.")}}
+const TU={
+  gastStart,abschicken,
+  async los(){const h=heute(),i=alle().find(z=>!fertig(z));if(!begonnen()&&(h<X.von||h>X.bis)&&await frage(h<X.von?"Heute schon ablesen?":"Jetzt noch ablesen?",`Gebeten ist um eine Ablesung ${X.von===X.bis?"am "+deTag(X.von):`zwischen dem ${deTag(X.von)} und dem ${deTag(X.bis)}`}.`,[["Trotzdem ablesen",1,"h"],["Abbrechen",0]])!==1)return;geh("z/"+i.id)},
+  async eingabenLoeschen(){if(await frage("Eingaben löschen?",G.echt.mail?"Stände und Fotos verschwinden von diesem Handy. Lösche sie erst, wenn die E-Mail wirklich abgeschickt ist.":"Stände und Fotos verschwinden von diesem Handy. Die gesendete Ablesung ist angekommen.",[["Löschen",1,"h"],["Abbrechen",0]])!==1)return;await eingabenWeg();zeige();scrollTo(0,0)},
+  async mailadresse(){try{await navigator.clipboard.writeText(X.mail);toast("Adresse kopiert.")}catch{toast("Bitte die Adresse von Hand abschreiben.")}},
+  async mail(){if(!paket)return;const p=paket;const r=await perMail(p);if(!r)return;if(r==="gespeichert"){melde(`Das Paket liegt jetzt in deinen Downloads: „${p.z.name}“. Bitte hänge es an eine E-Mail an ${X.mail} an.`);zeige();scrollTo(0,0);return}G.echt={ts:p.ts,am:ortszeit(Date.now()),mail:true};problem=null;sichern();zeige();scrollTo(0,0)},
+  trotzdem(){trotzdem=true;sichern();zeige()},
+  selbst(){const j=new Date;D={stichtag:(j.getMonth()<6?j.getFullYear()-1:j.getFullYear())+"-12-31",haeuser:[]};modus=standardModus();TU.haus()},
+  haus(){const h={id:neuId(),name:"Neues Haus",zaehler:[]};D.haeuser.push(h);sichern();geh("lh/"+h.id);const i=$("#hname");i.focus();i.select()},
+  weiter,vor(){const h=hausVon(cur.id),v=h.zaehler[h.zaehler.indexOf(cur)-1];if(v)geh("z/"+v.id,true)},
+  fix(){const p=pruefe(cur,E(cur.id));if(p.fix==null)return;const t=String(p.fix).replace(".",",");$("#w").value=t;setze(cur.id,{roh:t,wert:p.fix});anzeige(true)},
+  async senden(b,einzeln){if(!paket)return;const p=paket,m=modus,L=[p.einzeln,alsText(p.einzeln)],i=await teile(einzeln?L:[[p.z],...L],p.n);if(!i)return;
+    G[m]={ts:p.ts,am:jetzt()};sichern();zeige();toast(i>1&&!einzeln?"Das Handy nimmt hier kein ZIP an. JSON, Tabelle und Fotos wurden einzeln übergeben.":"Fertig. Bitte prüfen, ob alles angekommen ist.")},
+  einzeln(b){return TU.senden(b,true)},
+  async sicherung(){const J=[jsonDatei("Sicherung_"+dateiName())];if(await teile([J,alsText(J)],"Sicherung"))toast("Sicherung gespeichert.")},
+  async kopieren(){try{await navigator.clipboard.writeText(JSON.stringify(ablesung(),null,1));toast("Kopiert. Jetzt in eine E-Mail einfügen.")}catch{toast("Kopieren ist hier nicht möglich.")}},
+  async einfuegen(){let t;try{t=await navigator.clipboard.readText()}catch{toast("Die Zwischenablage ist nicht lesbar.");return}await laden(t)},
+  async jahr(){
+    const L=alle(),off=L.filter(z=>!da(z.id,"echt")),neu=ungesendet();
+    if(off.length===L.length){await frage("Noch keine Ablesung",`Für „${modusName("echt")}“ ist noch kein Stand erfasst.`,[["OK",0,"h"]]);return}
+    const j=+D.stichtag.slice(0,4)+1;
+    if(await frage(`${j} beginnen?`,(neu?"Achtung: Die Ablesung ist noch nicht oder nicht vollständig gesendet.\n\n":"")+`Die neuen Stände werden zu alten Ständen. Eingaben und Fotos werden danach von diesem Gerät gelöscht.`+(off.length?`\n\n${off.length} Zähler haben keinen neuen Stand und behalten den bisherigen.`:""),[[j+" beginnen",1,neu||off.length?"w":"h"],["Abbrechen",0]])!==1)return;
+    for(const z of L){const w=E(z.id,"echt").wert;if(w==null)continue;const v=z.vorher?rund(w-z.vorher.stand):-1;z.vorher={datum:D.stichtag,stand:w,verbrauch:z.art==="pellets"||v<0?null:v}}
+    await fotosWeg("probe");await fotosWeg("echt");D.stichtag=j+D.stichtag.slice(4);S={probe:{},echt:{}};G={probe:null,echt:null};modus=standardModus();sichern();geh("");toast(`Bereit für ${j}.`)},
+  async probeweg(){if(await frage("Probelauf leeren?","Alle Übungsstände und Übungsfotos werden gelöscht. Die echte Ablesung bleibt.",[["Leeren",1,"w"],["Abbrechen",0]])===1){await fotosWeg("probe");S.probe={};G.probe=null;sichern();toast("Probelauf ist leer.")}},
+  async alles(){if(await frage("Alles löschen?","Zählerliste, Stände und Fotos verschwinden von diesem Gerät. Das lässt sich nicht rückgängig machen.",[["Alles löschen",1,"w"],["Abbrechen",0]])===1){await fotosWeg("probe");await fotosWeg("echt");localStorage.removeItem(KEY);D=null;S={probe:{},echt:{}};G={probe:null,echt:null};geh("")}},
+  async hausweg(b){const h=hVon(b.dataset.id);if(await frage("Haus löschen?",`„${h.name}“ mit ${h.zaehler.length} Zählern und allen Ständen wird gelöscht.`,[["Löschen",1,"w"],["Abbrechen",0]])===1){for(const z of h.zaehler)await zLoeschen(z.id);D.haeuser=D.haeuser.filter(x=>x!==h);sichern();geh("liste",true)}},
+  async zweg(b){const z=zVon(b.dataset.id);if(await frage("Zähler löschen?",`„${z.bereich}, ${z.name}“ wird mit seinem Stand gelöscht.`,[["Löschen",1,"w"],["Abbrechen",0]])===1){const h=hausVon(z.id);await zLoeschen(z.id);h.zaehler=h.zaehler.filter(x=>x!==z);sichern();geh("liste",true)}},
+  hoch(b){schieb(b.dataset.id,-1)},runter(b){schieb(b.dataset.id,1)}};
+async function zLoeschen(id){for(const m of ["probe","echt"]){for(const k of S[m][id]?.fotos||[])await fotoDel(k).catch(()=>{});delete S[m][id]}}
+function schieb(id,r){const L=hausVon(id).zaehler,i=L.findIndex(z=>z.id===id),j=i+r;if(j<0||j>=L.length){toast("Der Zähler steht schon am Rand.");return}[L[i],L[j]]=[L[j],L[i]];sichern();toast(`Jetzt an Stelle ${j+1} von ${L.length}.`)}
+document.addEventListener("click",async e=>{
+  const b=e.target.closest("button");if(!b||b.closest("dialog"))return;const d=b.dataset;
+  if(d.geh!=null)geh(d.geh);else if(d.modus){modus=d.modus;sichern();zeige()}else if(d.tu)TU[d.tu](b);
+  else if(d.foto){const z=cur;if(await frage("Foto",z.bereich+", "+z.name,[["Schließen",0,"h"],["Foto löschen",1]],b.firstChild.src)===1){await fotoDel(d.foto).catch(()=>{});setze(z.id,{fotos:E(z.id).fotos.filter(k=>k!==d.foto)});if(cur===z){bilder(z);auffrischen()}}}});
+if(gast)app.addEventListener("input",e=>{const t=e.target,i=t.id;
+  if(i==="of"){setze(cur.id,{ohneFoto:t.checked?"":null});auffrischen();if(t.checked)$("#oft").focus()}else if(i==="zu"){setze(cur.id,{zu:t.checked?"":null});auffrischen();if(t.checked)$("#zut").focus()}
+  else if(i==="oft"){setze(cur.id,{ohneFoto:t.value});auffrischen()}else if(i==="zut")setze(cur.id,{zu:t.value})});
+app.addEventListener("input",e=>{const t=e.target,i=t.id;
+  if(i==="w"){const v=lies(cur,t.value);setze(cur.id,{roh:t.value.trim(),wert:Number.isNaN(v)?null:v,am:jetzt()});anzeige(false)}
+  else if(i==="notiz")setze(cur.id,{notiz:t.value});else if(i==="gesch"){setze(cur.id,{gesch:t.checked});auffrischen()}
+  else if(i==="eich"){t.value=t.value.replace(/\D/g,"");cur.eichjahr=/^(19|20)\d\d$/.test(t.value)?+t.value:null;setze(cur.id,{})}
+  else if(i==="hname"){const h=hVon(decodeURIComponent(location.hash.slice(2)).split("/")[1]);h.name=t.value.trim()||"Haus";sichern()}});
+app.addEventListener("change",async e=>{const t=e.target;
+  if(t.id==="datei"&&t.files[0]){const f=t.files[0];t.value="";await ladeDatei(f)}
+  else if(t.id==="foto"&&t.files[0]){const z=cur,m=modus,f=t.files[0];t.value="";try{const b=await klein(f),k=`${gast?KEY:m}/${z.id}/${Date.now()}`;await fotoPut(k,b);const e=S[m][z.id]||{};S[m][z.id]={...e,fotos:[...e.fotos||[],k],ts:Date.now()};sichern();if(cur?.id===z.id){bilder(cur);auffrischen()}}catch{toast(gast?"Das Foto ließ sich nicht speichern. Bitte noch einmal aufnehmen.":"Das Foto konnte nicht gespeichert werden.")}}
+  else if(t.id==="stichtag"){if(t.value){D.stichtag=t.value;sichern()}else t.value=D.stichtag}
+  else if(t.name==="art")t.form.elements.einheit.value=ART[t.value][1]});
+app.addEventListener("keydown",e=>{if(e.key==="Enter"&&e.target.id==="w"){e.preventDefault();weiter()}});
+app.addEventListener("submit",e=>{e.preventDefault();const f=e.target,x=f.elements,h=hVon(f.dataset.h),alt=f.dataset.z&&zVon(f.dataset.z),t=n=>x[n].value.trim();
+  const z={id:alt?.id||h.id+"-"+neuId(),bereich:t("bereich"),name:t("name"),art:t("art"),einheit:t("einheit"),nummer:t("nummer"),hinweis:t("hinweis"),abgleich:x.abgleich.checked,eichjahr:/^(19|20)\d\d$/.test(t("eichjahr"))?+t("eichjahr"):null};
+  const s=lies(z,t("stand")),v=lies(z,t("verbrauch"));if(Number.isNaN(s)||Number.isNaN(v)){toast("Stand und Verbrauch bitte als Zahl eintragen.");return}
+  z.vorher=s==null||!t("datum")?null:{datum:t("datum"),stand:s,verbrauch:v};
+  if(alt)h.zaehler[h.zaehler.indexOf(alt)]=z;else{let i=h.zaehler.findLastIndex(y=>y.bereich===z.bereich);h.zaehler.splice(i<0?h.zaehler.length:i+1,0,z)}
+  sichern();geh("liste",true);toast("Zähler gesichert.")});
+
+if(gast)gastStart();else zeige();
+if("serviceWorker"in navigator&&location.protocol.startsWith("http"))navigator.serviceWorker.register("sw.js").then(()=>navigator.serviceWorker.ready).then(()=>{offline=gast?"Bereit, auch ohne Netz im Keller.":"Bereit für den Einsatz ohne Netz.";if($("#offline"))$("#offline").outerHTML=fussnote()}).catch(()=>{});
+}
+</script>
+</body>
+</html>
