@@ -122,7 +122,7 @@ dialog img{display:block;width:100%;max-height:60vh;object-fit:contain;backgroun
 <script>
 "use strict";
 {
-const VERSION="1.1",FORMAT="nka-ablesung",KEY="ablesung-v1";
+const VERSION="1.2",FORMAT="nka-ablesung",KEY="ablesung-v1";
 /* Zählerarten: Name, Einheit, Nachkommastellen, kleinste Abweichung, ab der gewarnt wird */
 const ART={hauptwasseruhr:["Hauptwasseruhr","m³",0,20],kaltwasser:["Kaltwasser","m³",3,5],warmwasser:["Warmwasser","m³",3,5],waerme:["Wärme","MWh",3,1],strom:["Strom","kWh",0,100],pellets:["Pelletbestand","t",1,0]};
 const MIN_KWH=1000;
@@ -273,7 +273,9 @@ async function teile(fassungen,titel){
     for(const[i,L]of fassungen.entries())if(navigator.canShare({files:L})){try{await navigator.share({files:L,title:titel});return i+1}catch(e){if(e.name==="AbortError")return 0;break}}}
   for(const f of fassungen[0]){const a=document.createElement("a");a.href=URL.createObjectURL(f);a.download=f.name;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),60000);await new Promise(r=>setTimeout(r,300))}
   return 1}
-const dateiName=()=>`${modus==="probe"?"Probelauf":"Ablesung"}_${D.stichtag}`,ungesendet=()=>{const L=alle().filter(z=>hat(z.id,"echt"));return L.length>0&&(!G.echt||L.some(z=>(S.echt[z.id].ts||0)>G.echt.ts))};
+/* Im Namen steht der Tag der letzten Ablesung, nicht der Stichtag */
+const ablesetag=()=>alle().map(z=>E(z.id)).filter(e=>e.wert!=null&&/^\d{4}-\d\d-\d\d/.test(e.am)).map(e=>e.am.slice(0,10)).sort().at(-1)||heute(),
+  dateiName=()=>`${modus==="probe"?"Probelauf":"Ablesung"}_${ablesetag()}`,ungesendet=()=>{const L=alle().filter(z=>hat(z.id,"echt"));return L.length>0&&(!G.echt||L.some(z=>(S.echt[z.id].ts||0)>G.echt.ts))};
 const jsonDatei=n=>new File([JSON.stringify(ablesung(),null,1)],n+".json",{type:"application/json"});
 /* Alles in einer Datei: JSON für die PC-App, Tabelle für Excel und der Ordner „Fotos“ */
 async function packen(){
