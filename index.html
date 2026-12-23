@@ -65,7 +65,7 @@ button.zl.pf::after{content:"";width:8px;height:8px;border:solid var(--mut);bord
 .kn.w{background:light-dark(#9a4f00,#a85a0a);color:#fff}
 .kn:active{opacity:.75}
 .kn:disabled{opacity:.45}
-.kn+.kn{margin-top:10px}
+.kn+.kn{margin-top:10px}.kn[hidden]{display:none}
 .karte{background:var(--card);border-radius:14px;padding:16px;margin-bottom:16px}
 .karte ol{margin:10px 0 0;padding-left:22px}.karte li{margin-bottom:6px}
 .karte p+p{margin-top:8px}
@@ -87,7 +87,7 @@ button.zl.pf::after{content:"";width:8px;height:8px;border:solid var(--mut);bord
 .msg.warn{color:var(--warn)}.msg.bad{color:var(--bad)}
 .msg button{border:0;background:none;color:var(--tint);font-weight:600;padding:6px 0;text-decoration:underline;display:block}
 .paar{display:grid;grid-template-columns:auto 1fr;gap:10px;margin-bottom:18px}
-.paar .kn{margin:0}.paar .kn:first-child{width:auto;padding-inline:18px}
+.paar .kn{margin:0}.paar.ohne #weiter{grid-column:1/-1}.paar .kn:first-child{width:auto;padding-inline:18px}
 .feld{display:flex;align-items:center;gap:12px;min-height:52px;padding:6px 16px;position:relative}
 .feld+.feld::before,.zl+.feld::before,.fotos+.feld::before,datalist+.feld::before,.feld+.zl::before{content:"";position:absolute;top:0;left:16px;right:0;border-top:1px solid var(--rule)}
 .feld>span{flex:none}
@@ -122,7 +122,7 @@ dialog img{display:block;width:100%;max-height:60vh;object-fit:contain;backgroun
 <script>
 "use strict";
 {
-const VERSION="1.0",FORMAT="nka-ablesung",KEY="ablesung-v1";
+const VERSION="1.1",FORMAT="nka-ablesung",KEY="ablesung-v1";
 /* Zählerarten: Name, Einheit, Nachkommastellen, kleinste Abweichung, ab der gewarnt wird */
 const ART={hauptwasseruhr:["Hauptwasseruhr","m³",0,20],kaltwasser:["Kaltwasser","m³",3,5],warmwasser:["Warmwasser","m³",3,5],waerme:["Wärme","MWh",3,1],strom:["Strom","kWh",0,100],pellets:["Pelletbestand","t",1,0]};
 const MIN_KWH=1000;
@@ -145,7 +145,7 @@ let D=null,S={probe:{},echt:{}},G={probe:null,echt:null},modus="echt",trotzdem=f
 const standardModus=()=>{const t=new Date(D.stichtag+"T12:00");t.setDate(t.getDate()-1);return heute()>=tag(t)?"echt":"probe"};
 function sichern(){try{localStorage.setItem(KEY,JSON.stringify({D,S,G,modus,tag:heute(),trotzdem}));return true}catch{toast("Speichern fehlgeschlagen. Der Speicher des Geräts ist voll.");return false}}
 try{const g=JSON.parse(localStorage.getItem(KEY)||"null");if(g){D=g.D;S=g.S;G=g.G||G;trotzdem=!!g.trotzdem;if(D)modus=g.tag===heute()?g.modus:standardModus()}}catch{}
-const E=(id,m=modus)=>S[m][id]||{},da=(id,m)=>E(id,m).wert!=null;
+const E=(id,m=modus)=>S[m][id]||{},da=(id,m)=>E(id,m).wert!=null,hat=(id,m)=>{const e=E(id,m);return e.wert!=null||!!e.notiz||!!e.fotos?.length};
 const alle=()=>D?D.haeuser.flatMap(h=>h.zaehler):[],hausVon=id=>D.haeuser.find(h=>h.zaehler.some(z=>z.id===id)),zVon=id=>alle().find(z=>z.id===id),hVon=id=>D.haeuser.find(h=>h.id===id);
 const modusName=m=>m==="probe"?"Probelauf":D.stichtag.endsWith("-12-31")?"Jahreswechsel "+D.stichtag.slice(0,4):"Ablesung "+deTag(D.stichtag);
 function setze(id,o){S[modus][id]={...E(id),...o,ts:Date.now()};sichern()}
@@ -157,7 +157,30 @@ const fotoPut=(k,b)=>tx("readwrite",s=>s.put(b,k)),fotoGet=k=>tx("readonly",s=>s
 async function fotosWeg(m){for(const id in S[m])for(const k of S[m][id].fotos||[])await fotoDel(k).catch(()=>{})}
 async function klein(datei){try{const i=await createImageBitmap(datei,{imageOrientation:"from-image"}),s=Math.min(1,1400/Math.max(i.width,i.height)),c=document.createElement("canvas");c.width=Math.round(i.width*s);c.height=Math.round(i.height*s);c.getContext("2d").drawImage(i,0,0,c.width,c.height);return await new Promise(r=>c.toBlob(r,"image/jpeg",.78))||datei}catch{return datei}}
 const slug=s=>s.replace(/[^\wäöüÄÖÜß]+/g,"-").replace(/^-|-$/g,"");
-const fotoName=(h,z,i)=>`${slug(h.name)}_${slug(z.bereich)}_${slug(z.name)}_${i+1}.jpg`;
+/* Dateiname je Foto. Gleich benannte Zähler bekommen eine Nummer, damit sich im Paket nichts überschreibt */
+function fotoNamen(){const M=new Map,weg=new Set;for(const h of D.haeuser)for(const z of h.zaehler)(E(z.id).fotos||[]).forEach((k,i)=>{
+  const b=[h.name,z.bereich,z.name].map(t=>slug(t.normalize("NFC")).slice(0,50)).join("_");let n=`${b}_${i+1}.jpg`;for(let j=2;weg.has(n.toLowerCase());j++)n=`${b}-${j}_${i+1}.jpg`;weg.add(n.toLowerCase());M.set(k,n)});return M}
+
+/* ---------- ZIP: schreibt ohne Komprimierung (Fotos sind es schon), liest auch komprimierte Dateien ---------- */
+const CRC=Uint32Array.from({length:256},(_,n)=>{for(let k=0;k<8;k++)n=n&1?n>>>1^0xEDB88320:n>>>1;return n});
+const crc32=b=>{let c=~0;for(let i=0;i<b.length;i++)c=CRC[(c^b[i])&255]^c>>>8;return ~c>>>0};
+const felder=(...L)=>{const b=new Uint8Array(L.reduce((s,[n])=>s+n,0)),v=new DataView(b.buffer);let p=0;for(const[n,w]of L){n===2?v.setUint16(p,w,true):v.setUint32(p,w,true);p+=n}return b};
+async function zip(dateien){
+  const d=new Date,zeit=d.getHours()<<11|d.getMinutes()<<5|d.getSeconds()>>1,tg=d.getFullYear()-1980<<9|d.getMonth()+1<<5|d.getDate(),vorn=[],hinten=[];let ort=0;
+  for(const[name,b]of dateien){
+    const n=new TextEncoder().encode(name),k=[[2,20],[2,0x800],[2,0],[2,zeit],[2,tg],[4,crc32(new Uint8Array(await b.arrayBuffer()))],[4,b.size],[4,b.size],[2,n.length],[2,0]];
+    vorn.push(felder([4,0x04034b50],...k),n,b);hinten.push(felder([4,0x02014b50],[2,20],...k,[2,0],[2,0],[2,0],[4,0],[4,ort]),n);ort+=30+n.length+b.size}
+  const l=hinten.reduce((s,b)=>s+b.length,0);
+  return new Blob([...vorn,...hinten,felder([4,0x06054b50],[2,0],[2,0],[2,dateien.length],[2,dateien.length],[4,l],[4,ort],[2,0])],{type:"application/zip"})}
+/* Liefert [Name ohne Ordner, Funktion zum Auspacken]; Beiwerk vom Mac bleibt weg */
+async function unzip(f){
+  const sicht=async(a,b)=>new DataView(await f.slice(a,b).arrayBuffer()),start=Math.max(0,f.size-65557),e=await sicht(start,f.size);let p=e.byteLength-22;while(p>=0&&e.getUint32(p,true)!==0x06054b50)p--;if(p<0)throw 0;
+  const ort=e.getUint32(p+16,true),v=await sicht(ort,ort+e.getUint32(p+12,true)),L=[];
+  for(let i=0,q=0;i<e.getUint16(p+10,true);i++){
+    if(v.getUint32(q,true)!==0x02014b50)throw 0;const art=v.getUint16(q+10,true),gr=v.getUint32(q+20,true),nl=v.getUint16(q+28,true),o=v.getUint32(q+42,true),name=new TextDecoder().decode(new Uint8Array(v.buffer,q+46,nl)).normalize("NFC"),kurz=name.split("/").pop();
+    q+=46+nl+v.getUint16(q+30,true)+v.getUint16(q+32,true);if(!kurz||kurz.startsWith("._")||name.startsWith("__MACOSX/"))continue;
+    L.push([kurz,async()=>{const k=await sicht(o,o+30),a=o+30+k.getUint16(26,true)+k.getUint16(28,true),b=f.slice(a,a+gr);if(art===0)return b;if(art!==8)throw 0;return new Response(b.stream().pipeThrough(new DecompressionStream("deflate-raw"))).blob()}])}
+  return L}
 
 /* ---------- Prüfen ---------- */
 function lies(z,t){
@@ -172,12 +195,14 @@ function pruefe(z,e){
   const v=e.wert,d=v-a.stand,r=a.verbrauch,w=wann(a.datum);
   if(z.art==="pellets")return{k:"ok",t:`Bestand ${w}: ${fmt(a.stand,1)} t.`};
   if(dez(z)===3&&!/[.,]/.test(e.roh)&&v>=1000){const k=v/1000;if(k>=a.stand&&k-a.stand<Math.max(5*(r||0),40))return{k:"warn",t:"Komma vergessen?",fix:k}}
-  if(d<0)return{k:"bad",t:`Kleiner als ${w} (${fmt(a.stand,dez(z))}). Zahlendreher, falscher Zähler oder Zähler getauscht?`};
+  if(d<0)return{k:"bad",foto:1,t:`Kleiner als ${w} (${fmt(a.stand,dez(z))}). Zahlendreher, falscher Zähler oder Zähler getauscht?`};
   if(r==null)return{k:"ok",t:`Verbrauch ${kurz(d)} ${z.einheit}.`};
   const s=`Verbrauch ${kurz(d)} ${z.einheit}, im Vorjahr ${kurz(r)} ${z.einheit}.`;
-  if(d>r*1.7&&d-r>schwelle(z))return{k:"warn",t:s+" Deutlich mehr. Stimmt die Ablesung?"};
-  if(d<r*.5&&r-d>schwelle(z))return{k:"warn",t:s+" Deutlich weniger. Stimmt die Ablesung?"};
+  if(d>r*1.7&&d-r>schwelle(z))return{k:"warn",foto:1,t:s+" Deutlich mehr. Stimmt die Ablesung?"};
+  if(d<r*.5&&r-d>schwelle(z))return{k:"warn",foto:1,t:s+" Deutlich weniger. Stimmt die Ablesung?"};
   return{k:"ok",t:s}}
+/* Auffälliger Stand, zu dem ein Foto als Beleg fehlt */
+const ohneFoto=(z,e)=>!!pruefe(z,e).foto&&!e.gesch&&!(e.fotos||[]).length;
 function abgleich(h){
   const m=h.zaehler.find(z=>z.art==="hauptwasseruhr"),sub=h.zaehler.filter(z=>(z.art==="kaltwasser"||z.art==="warmwasser")&&z.abgleich!==false);
   if(!m||!sub.length)return null;
@@ -187,9 +212,11 @@ function abgleich(h){
 
 /* ---------- Dateien ---------- */
 function ablesung(){
+  const namen=fotoNamen();
   return{format:FORMAT,version:1,probelauf:modus==="probe",stichtag:D.stichtag,erstellt:jetzt(),haeuser:D.haeuser.map(h=>({id:h.id,name:h.name,zaehler:h.zaehler.map(z=>{
     const e=E(z.id),o={id:z.id,bereich:z.bereich,name:z.name,art:z.art,einheit:z.einheit,nummer:z.nummer,hinweis:z.hinweis,abgleich:z.abgleich!==false,eichjahr:z.eichjahr??null,vorher:z.vorher};
-    o.ablesung=e.wert==null?null:{stand:e.wert,abgelesenAm:e.am,geschaetzt:!!e.gesch,notiz:e.notiz||"",fotos:(e.fotos||[]).map((_,i)=>fotoName(h,z,i))};
+    o.ablesung=e.wert==null?null:{stand:e.wert,abgelesenAm:e.am,geschaetzt:!!e.gesch,notiz:e.notiz||"",fotos:(e.fotos||[]).map(k=>namen.get(k))};
+    if(e.wert==null&&((e.fotos||[]).length||e.notiz))o.offen={notiz:e.notiz||"",fotos:(e.fotos||[]).map(k=>namen.get(k))};
     return o})}))}}
 function csv(){
   /* Zählernummern mit Punkt oder führender Null als Text ausgeben, sonst macht Excel daraus eine andere Zahl */
@@ -211,28 +238,49 @@ function pruefDatei(t){
     const v=z.vorher,vorher=v&&num(v.stand)!=null&&tagOk(v.datum)?{datum:v.datum,stand:v.stand,verbrauch:num(v.verbrauch)}:null;
     if(v&&!vorher)throw Error(`Der alte Stand bei „${txt(z.name,60)}“ ist unvollständig.`);
     const n={id,bereich:txt(z.bereich,40),name:txt(z.name,60)||ART[z.art][0],art:z.art,einheit:txt(z.einheit,8)||ART[z.art][1],nummer:txt(z.nummer,40),hinweis:txt(z.hinweis,200),abgleich:z.abgleich!==false,eichjahr:num(z.eichjahr),vorher};
-    const a=z.ablesung;if(a&&num(a.stand)!=null)st[id]={roh:String(a.stand).replace(".",","),wert:a.stand,am:txt(a.abgelesenAm,16)||jetzt(),gesch:!!a.geschaetzt,notiz:txt(a.notiz,500),ts:Date.now()};
+    const a=z.ablesung,off=z.offen,beiwerk=x=>({notiz:txt(x.notiz,500),bilder:(Array.isArray(x.fotos)?x.fotos:[]).filter(n=>typeof n==="string").map(n=>n.normalize("NFC")),ts:Date.now()});
+    if(a&&num(a.stand)!=null)st[id]={roh:String(a.stand).replace(".",","),wert:a.stand,am:txt(a.abgelesenAm,16)||jetzt(),gesch:!!a.geschaetzt,...beiwerk(a)};
+    else if(off&&typeof off==="object")st[id]=beiwerk(off);
     return n})}));
   return{D:{stichtag:o.stichtag,haeuser},st,m:o.probelauf?"probe":"echt",erstellt:txt(o.erstellt,16)}}
-async function laden(text){
-  let n;try{n=pruefDatei(text)}catch(e){await frage("Das hat nicht geklappt",e.message,[["OK",1,"h"]]);return}
-  const nz=n.D.haeuser.reduce((s,h)=>s+h.zaehler.length,0),ns=Object.keys(n.st).length,anders=D&&D.stichtag!==n.D.stichtag,alt=D&&alle().some(z=>da(z.id,"probe")||da(z.id,"echt"));
+const schiefgegangen=t=>frage("Das hat nicht geklappt",t,[["OK",1,"h"]]);
+/* Einzelne Liste oder das ganze Paket mit Fotos */
+async function ladeDatei(f){
+  if(await f.slice(0,2).text()!=="PK"){if(f.size>5e6){toast("Die Datei ist zu groß für eine Zählerliste.");return}await laden(await f.text());return}
+  let text,L;try{L=await unzip(f);for(const[n,hol]of L)if(/\.json(\.txt)?$/i.test(n)){text=await(await hol()).text();if(text.includes(FORMAT))break}}catch{await schiefgegangen("Das Paket ist beschädigt oder unvollständig. Bitte noch einmal laden.");return}
+  if(!text)await schiefgegangen("In dem Paket steckt keine Ablesung.");else await laden(text,new Map(L))}
+async function laden(text,bilder){
+  let n;try{n=pruefDatei(text)}catch(e){await schiefgegangen(e.message);return}
+  const nz=n.D.haeuser.reduce((s,h)=>s+h.zaehler.length,0),ns=Object.values(n.st).filter(e=>e.wert!=null).length,anders=D&&D.stichtag!==n.D.stichtag,belegt=D?alle().filter(z=>hat(z.id,"probe")||hat(z.id,"echt")):[],alt=belegt.length>0;
   let t=`${n.D.haeuser.length} ${n.D.haeuser.length===1?"Haus":"Häuser"}, ${nz} Zähler, Stichtag ${deTag(n.D.stichtag)}.`+(ns?`\n${ns} Stände (${n.m==="probe"?"Probelauf":"echte Ablesung"}) sind enthalten.`:"");
   if(alt)t+=anders?"\n\nAchtung: Die Datei gehört zu einem anderen Stichtag. Alle Stände und Fotos auf diesem Gerät werden gelöscht.":ns?"\n\nVorhandene Stände werden durch die Stände aus der Datei ersetzt.":"\n\nDeine schon eingetragenen Stände bleiben erhalten.";
-  if(D&&await frage("Zählerliste ersetzen?",t,[["Ersetzen",1,anders&&alt?"w":"h"],["Abbrechen",0]])!==1)return;
+  const ids=new Set(n.D.haeuser.flatMap(h=>h.zaehler.map(z=>z.id))),weg=anders?[]:belegt.filter(z=>!ids.has(z.id));
+  if(weg.length)t+=`\n\nAchtung: In der Datei ${weg.length===1?"fehlt ein Zähler, zu dem es hier schon Einträge gibt. Sie werden":"fehlen "+weg.length+" Zähler, zu denen es hier schon Einträge gibt. Diese Einträge werden"} gelöscht: ${weg.slice(0,5).map(z=>z.bereich+", "+z.name).join("; ")}${weg.length>5?" …":""}.`;
+  if(alt&&(anders||weg.length)&&ungesendet())t+=" Die Ablesung ist noch nicht oder nicht vollständig gesendet.";
+  const um=D?n.D.haeuser.flatMap(h=>h.zaehler).filter(z=>{const a=zVon(z.id);return a&&(a.name!==z.name||a.bereich!==z.bereich)}).length:0;if(um)t+=`\n\n${um===1?"1 Bezeichnung wird":um+" Bezeichnungen werden"} durch die aus der Datei ersetzt.`;
+  if(D&&await frage("Zählerliste ersetzen?",t,[["Ersetzen",1,anders&&alt||weg.length?"w":"h"],["Abbrechen",0]])!==1)return;
   if(anders){await fotosWeg("probe");await fotosWeg("echt");S={probe:{},echt:{}};G={probe:null,echt:null}}
-  D=n.D;for(const id in n.st)S[n.m][id]={...n.st[id],fotos:S[n.m][id]?.fotos||[]};
+  D=n.D;for(const id in n.st){const{bilder:B,...e}=n.st[id],hier=S[n.m][id],fotos=hier?.fotos||[];
+    if(bilder&&!fotos.length)for(const b of B)try{const hol=bilder.get(b);if(!hol)continue;const k=`${n.m}/${id}/${Date.now()}-${fotos.length}`;await fotoPut(k,new Blob([await hol()],{type:"image/jpeg"}));fotos.push(k)}catch{}
+    S[n.m][id]=e.wert==null&&hier?{...hier,notiz:hier.notiz||e.notiz,fotos}:{...e,fotos}}
   for(const m of ["probe","echt"])for(const id in S[m])if(!zVon(id)){for(const k of S[m][id].fotos||[])await fotoDel(k).catch(()=>{});delete S[m][id]}
   modus=ns?n.m:standardModus();if(!sichern())return;navigator.storage?.persist?.().catch(()=>{});
   geh("");toast(`${nz} Zähler geladen${ns?`, ${ns} Stände übernommen`:""}.`)}
-/* Teilen über das iPhone-Menü; sonst als Datei speichern */
-async function teile(files,titel){
+/* Teilen über das iPhone-Menü; sonst als Datei speichern. Nimmt die erste Fassung, die das Gerät annimmt, und liefert ihre Nummer */
+const alsText=L=>L.map(f=>f.name.endsWith(".json")?new File([f],f.name+".txt",{type:"text/plain"}):f);
+async function teile(fassungen,titel){
   if(matchMedia("(pointer:coarse)").matches&&navigator.canShare){
-    const alsText=files.map(f=>f.name.endsWith(".json")?new File([f],f.name+".txt",{type:"text/plain"}):f);
-    for(const L of [files,alsText])if(navigator.canShare({files:L})){try{await navigator.share({files:L,title:titel});return true}catch(e){if(e.name==="AbortError")return false;break}}}
-  for(const f of files){const a=document.createElement("a");a.href=URL.createObjectURL(f);a.download=f.name;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),60000);await new Promise(r=>setTimeout(r,300))}
-  return true}
-const dateiName=()=>`${modus==="probe"?"Probelauf":"Ablesung"}_${D.stichtag}`;
+    for(const[i,L]of fassungen.entries())if(navigator.canShare({files:L})){try{await navigator.share({files:L,title:titel});return i+1}catch(e){if(e.name==="AbortError")return 0;break}}}
+  for(const f of fassungen[0]){const a=document.createElement("a");a.href=URL.createObjectURL(f);a.download=f.name;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),60000);await new Promise(r=>setTimeout(r,300))}
+  return 1}
+const dateiName=()=>`${modus==="probe"?"Probelauf":"Ablesung"}_${D.stichtag}`,ungesendet=()=>{const L=alle().filter(z=>hat(z.id,"echt"));return L.length>0&&(!G.echt||L.some(z=>(S.echt[z.id].ts||0)>G.echt.ts))};
+const jsonDatei=n=>new File([JSON.stringify(ablesung(),null,1)],n+".json",{type:"application/json"});
+/* Alles in einer Datei: JSON für die PC-App, Tabelle für Excel und der Ordner „Fotos“ */
+async function packen(){
+  const n=dateiName(),ts=Date.now(),J=jsonDatei(n),C=new File([csv()],n+".csv",{type:"text/csv"}),F=[];
+  for(const[k,name]of fotoNamen()){const b=await fotoGet(k).catch(()=>null);if(b)F.push(new File([b],name,{type:"image/jpeg"}))}
+  const z=new File([await zip([[J.name,J],[C.name,C],...F.map(f=>["Fotos/"+f.name,f])])],n+".zip",{type:"application/zip"});
+  return{n,ts,z,einzeln:[J,C,...F],fotos:F.length}}
 
 /* ---------- Dialog ---------- */
 function frage(titel,text,knoepfe,bild){return new Promise(r=>{
@@ -246,7 +294,7 @@ const pTag=()=>modus==="probe"?`<span class="probe">Probelauf</span>`:"";
 const stat=z=>{const e=E(z.id),p=pruefe(z,e);return !e.roh?["","offen"]:p.k==="ok"?["ok",fmt(e.wert,dez(z))+(e.gesch?" ca.":"")]:[p.k,"prüfen"]};
 const istIOS=/iPhone|iPad|iPod/.test(navigator.userAgent)||navigator.platform==="MacIntel"&&navigator.maxTouchPoints>1,vomHome=navigator.standalone===true||matchMedia("(display-mode: standalone)").matches;
 let offline="";
-const ladeZeile=t=>`<label class="zl tint"><div><b>${t}</b><small>Datei aus „Dateien“ oder einer E-Mail</small></div><input type="file" class="weg" id="datei" accept=".json,.txt,application/json,text/plain"></label>`;
+const ladeZeile=t=>`<label class="zl tint"><div><b>${t}</b><small>Datei aus „Dateien“ oder einer E-Mail</small></div><input type="file" class="weg" id="datei" accept=".json,.txt,.zip,application/json,text/plain,application/zip"></label>`;
 const fussnote=()=>`<p class="fuss" id="offline">${offline?offline+" ":""}Version ${VERSION}. Alle Eingaben bleiben auf diesem Gerät, bis du sie sendest.</p>`;
 
 function start(){
@@ -270,7 +318,7 @@ function zaehlerSeite(z,fokus){
   <div class="kopf"><p class="ber"><i class="punkt"></i><span></span></p><h1></h1><p class="info"></p><p class="hin"></p></div>
   <div class="werk"><input id="w" inputmode="decimal" autocomplete="off" autocorrect="off" enterkeyhint="next" placeholder="Stand eintragen" maxlength="16"><span aria-hidden="true"></span><i></i></div>
   <div class="msg" id="msg" aria-live="polite"></div>
-  <div class="paar"><button type="button" class="kn" data-tu="vor" aria-label="Voriger Zähler">Zurück</button><button type="button" class="kn" id="weiter" data-tu="weiter"></button></div>
+  <div class="paar"><button type="button" class="kn" data-tu="vor" aria-label="Voriger Zähler">Zurück</button><label class="kn h" id="fk" for="foto" hidden>Foto aufnehmen</label><button type="button" class="kn" id="weiter" data-tu="weiter"></button></div>
   <div class="gr"><label class="zl tint"><div><b>Foto aufnehmen</b></div><input type="file" class="weg" id="foto" accept="image/*" capture="environment"></label><div class="fotos"></div>
   <label class="feld"><span>Eichjahr</span><input id="eich" inputmode="numeric" maxlength="4" autocomplete="off" placeholder="z. B. 2023"></label>
   <label class="feld"><span>Nur geschätzt</span><input id="gesch" type="checkbox"></label>
@@ -289,32 +337,38 @@ function anzeige(voll){
   const t=e.roh||"",k=t.search(/,|\.(?=\d*$)/),ov=$(".werk span");ov.innerHTML=k>=0&&dez(cur)>0?esc(t.slice(0,k+1))+`<em>${esc(t.slice(k+1))}</em>`:esc(t);
   if(voll)gezeigt=cur.id+":"+t;
   m.className="msg "+(zeig?p.k||"":"");m.innerHTML=zeig&&p.t?esc(p.t)+(p.fix!=null?`<button type="button" data-tu="fix">${fmt(p.fix,3)} übernehmen</button>`:""):"";
-  const offen=zeig&&(p.k==="warn"||p.k==="bad")&&!p.stopp;
-  w.textContent=!t?"Überspringen":offen?"Trotzdem weiter":"Weiter";w.className="kn "+(!t?"":offen?"w":"h")}
+  const offen=zeig&&(p.k==="warn"||p.k==="bad")&&!p.stopp,ohne=offen&&ohneFoto(cur,e),beleg=offen&&p.foto&&(e.fotos||[]).length>0;
+  if(ohne)m.append(" Mach am besten ein Foto als Beleg.");
+  $("#fk").hidden=!ohne;$(".paar").classList.toggle("ohne",ohne);
+  w.textContent=!t?"Überspringen":ohne?"Ohne Foto weiter":beleg?"Mit Foto weiter":offen?"Trotzdem weiter":"Weiter";w.className="kn "+(!t||ohne?"":offen&&!beleg?"w":"h")}
+/* Meldung neu aufbauen, wenn sich Foto oder Haken ändern. Was noch nicht gezeigt wurde, bleibt verborgen */
+const auffrischen=()=>anzeige(gezeigt===cur.id+":"+(E(cur.id).roh||""));
 async function bilder(z){
   const f=E(z.id).fotos||[],box=$(".fotos");box.innerHTML="";
   for(const k of f){const b=await fotoGet(k).catch(()=>null);if(cur!==z||$(".fotos")!==box)return;if(!b)continue;const u=URL.createObjectURL(b),n=document.createElement("button");n.type="button";n.dataset.foto=k;n.setAttribute("aria-label","Foto ansehen");n.innerHTML=`<img src="${u}" alt="Zählerfoto">`;box.append(n)}}
 
-let fotoDateien={};
+let paket=null;
 function senden(){
   const block=D.haeuser.map(h=>{
-    const off=h.zaehler.filter(z=>!da(z.id)),auf=h.zaehler.filter(z=>da(z.id)&&pruefe(z,E(z.id)).k!=="ok"),a=abgleich(h),f=h.zaehler.reduce((s,z)=>s+(E(z.id).fotos||[]).length,0);
-    const zl=(z,k)=>`<button type="button" class="zl pf" data-geh="z/${z.id}"><i class="punkt" style="--c:var(--${z.art})"></i><div><b>${esc(z.bereich+", "+z.name)}</b>${k==="bad"?`<small>${esc(pruefe(z,E(z.id)).t)}</small>`:""}</div><em class="${k?"warn":""}">${k?"prüfen":"fehlt"}</em></button>`;
+    const off=h.zaehler.filter(z=>!da(z.id)),auf=h.zaehler.filter(z=>da(z.id)&&pruefe(z,E(z.id)).k!=="ok"),a=abgleich(h),nurFoto=off.filter(z=>(E(z.id).fotos||[]).length);
+    const zl=(z,k)=>`<button type="button" class="zl pf" data-geh="z/${z.id}"><i class="punkt" style="--c:var(--${z.art})"></i><div><b>${esc(z.bereich+", "+z.name)}</b>${k==="bad"?`<small>${esc(pruefe(z,E(z.id)).t)}${ohneFoto(z,E(z.id))?" Noch ohne Foto.":""}</small>`:(E(z.id).fotos||[]).length?`<small>Foto ist da, der Stand fehlt noch.</small>`:""}</div><em class="${k?"warn":""}">${k?"prüfen":"fehlt"}</em></button>`;
     let t=`<p class="cap">${esc(h.name)}</p><div class="gr">`;
-    t+=!off.length&&!auf.length?`<div class="zl"><div><b>Alle ${h.zaehler.length} Zähler erfasst</b></div><em class="ok">fertig</em></div>`:auf.map(z=>zl(z,"bad")).join("")+(off.length>4?`<button type="button" class="zl pf" data-geh="haus/${h.id}"><div><b>${off.length} Zähler fehlen noch</b></div></button>`:off.map(z=>zl(z)).join(""));
+    t+=!off.length&&!auf.length?`<div class="zl"><div><b>Alle ${h.zaehler.length} Zähler erfasst</b></div><em class="ok">fertig</em></div>`:auf.map(z=>zl(z,"bad")).join("")+(off.length>4?nurFoto.map(z=>zl(z)).join("")+`<button type="button" class="zl pf" data-geh="haus/${h.id}"><div><b>${off.length} Zähler fehlen noch</b></div></button>`:off.map(z=>zl(z)).join(""));
     if(a){const mx=Math.max(a.g,a.s,1),r=(n,v,c)=>`<div><span>${n}</span><b>${kurz(v)} m³</b></div><u style="--c:${c};width:${Math.max(0,Math.min(100,v/mx*100))}%"></u>`;
       t+=a.fehlt?`<div class="zl"><div><small>Der Wasserabgleich erscheint, sobald alle Wasserzähler erfasst sind. Es fehlen noch ${a.fehlt}.</small></div></div>`:`<div class="ab zl" style="display:block">${r("Hauptwasseruhr",a.g,"var(--mut)")}${r("Summe der Wohnungen",a.s,"var(--kaltwasser)")}${r("Differenz",a.d,"var(--warmwasser)")}<small>${a.alt!=null?`Im Vorjahr betrug die Differenz ${kurz(a.alt)} m³.`:""}${a.d<-1?" Die Wohnungen haben zusammen mehr als die Hauptuhr. Bitte Stände prüfen.":""}</small></div>`}
-    return t+(f?`<button type="button" class="zl tint" data-fotos="${h.id}" disabled><div><b>${f} ${f===1?"Foto":"Fotos"} senden</b></div></button>`:"")+`</div>`}).join("");
-  const n=alle().filter(z=>da(z.id)).length,g=G[modus];
-  app.innerHTML=nav("","Übersicht",pTag())+`<h1>Prüfen und senden</h1><button type="button" class="kn h" data-tu="senden" ${n?"":"disabled"}>${modus==="probe"?"Probelauf senden":"Ablesung senden"}</button><p class="fuss">${g?`Zuletzt gesendet am ${deZeit(g.am)}. `:""}Du bekommst zwei Dateien: eine JSON-Datei für die PC-App und eine Tabelle für Excel.</p>${block}<div class="gr" style="margin-top:24px"><button type="button" class="zl tint" data-tu="kopieren"><div><b>Inhalt der JSON-Datei kopieren</b><small>Falls das Senden nicht klappt</small></div></button></div>`;
-  /* Fotos vorab lesen, damit das Teilen-Menü sofort nach dem Tippen aufgeht */
-  fotoDateien={};D.haeuser.forEach(async h=>{const L=[];for(const z of h.zaehler){const f=E(z.id).fotos||[];for(let i=0;i<f.length;i++){const b=await fotoGet(f[i]).catch(()=>null);if(b)L.push(new File([b],fotoName(h,z,i),{type:"image/jpeg"}))}}fotoDateien[h.id]=L;const k=$(`[data-fotos="${h.id}"]`);if(k&&L.length)k.disabled=false})}
+    return t+`</div>`}).join("");
+  const n=alle().filter(z=>da(z.id)).length,g=G[modus],of=alle().filter(z=>da(z.id)&&ohneFoto(z,E(z.id))).length;
+  app.innerHTML=nav("","Übersicht",pTag())+`<h1>Prüfen und senden</h1>${of?`<p class="hin" style="margin:0 0 12px">${of===1?"1 auffälliger Stand hat":of+" auffällige Stände haben"} noch kein Foto.</p>`:""}<button type="button" class="kn h" data-tu="senden" disabled>${modus==="probe"?"Probelauf senden":"Ablesung senden"}</button><p class="fuss">${g?`Zuletzt gesendet am ${deZeit(g.am)}. `:""}<span id="inhalt">${n?"Das Paket wird vorbereitet …":"Noch keine Stände erfasst."}</span></p>${block}<p class="cap">Falls das Senden nicht klappt</p><div class="gr"><button type="button" class="zl tint" data-tu="einzeln" disabled><div><b>Dateien einzeln senden</b><small>JSON, Tabelle und Fotos ohne ZIP</small></div></button><button type="button" class="zl tint" data-tu="kopieren"><div><b>Inhalt der JSON-Datei kopieren</b><small>Ohne Fotos</small></div></button></div>`;
+  /* Paket vorab bauen: Das Teilen-Menü geht nur auf, wenn es sofort nach dem Tippen kommt */
+  paket=null;const inhalt=$("#inhalt");if(n)packen().then(p=>{if(!inhalt.isConnected)return;paket=p;const mb=p.z.size/1e6;
+    inhalt.textContent=`Eine ZIP-Datei mit ${n===1?"1 Stand":n+" Ständen"} und ${p.fotos===1?"1 Foto":p.fotos+" Fotos"}, etwa ${mb<1?Math.ceil(p.z.size/1e3)+" KB":kurz(mb)+" MB"}. Die PC-App liest sie direkt ein.`+(mb>15?" Für viele E-Mail-Postfächer ist das zu groß. Wähle dann „In Dateien sichern“ und hole das Paket am PC über iCloud.":"");
+    for(const k of ["senden","einzeln"])$(`[data-tu="${k}"]`).disabled=false}).catch(()=>{if(inhalt.isConnected)inhalt.textContent="Das Paket konnte nicht erstellt werden. Kopiere unten den Inhalt der JSON-Datei."})}
 
 function liste(){
   app.innerHTML=nav("","Übersicht")+`<h1>Zähler verwalten</h1><div class="gr"><label class="feld"><span>Stichtag</span><input type="date" id="stichtag" value="${D.stichtag}"></label></div>
   ${D.haeuser.map(h=>`<p class="cap">${esc(h.name)}</p><div class="gr">${h.zaehler.map(z=>`<button type="button" class="zl pf" data-geh="lz/${z.id}"><i class="punkt" style="--c:var(--${z.art})"></i><div><b>${esc(z.bereich+", "+z.name)}</b>${z.nummer?`<small>Nr. ${esc(z.nummer)}</small>`:""}</div></button>`).join("")}<button type="button" class="zl tint" data-geh="ln/${h.id}"><div><b>Zähler hinzufügen</b></div></button><button type="button" class="zl tint" data-geh="lh/${h.id}"><div><b>Haus umbenennen oder löschen</b></div></button></div>`).join("")}
   <div class="gr" style="margin-top:20px"><button type="button" class="zl tint" data-tu="haus"><div><b>Haus hinzufügen</b></div></button></div>
-  <p class="cap">Datei</p><div class="gr">${ladeZeile("Zählerliste oder Sicherung laden")}<button type="button" class="zl tint" data-tu="einfuegen"><div><b>Aus der Zwischenablage einfügen</b></div></button><button type="button" class="zl tint" data-tu="sicherung"><div><b>Sicherung speichern</b><small>Liste und Stände, ohne Fotos</small></div></button></div>
+  <p class="cap">Datei</p><div class="gr">${ladeZeile("Zählerliste, Paket oder Sicherung laden")}<button type="button" class="zl tint" data-tu="einfuegen"><div><b>Aus der Zwischenablage einfügen</b></div></button><button type="button" class="zl tint" data-tu="sicherung"><div><b>Sicherung speichern</b><small>Liste und Stände, ohne Fotos</small></div></button></div>
   <p class="cap">Jahr</p><div class="gr"><button type="button" class="zl tint" data-tu="jahr"><div><b>Neues Jahr beginnen</b><small>Die neuen Stände werden zu alten Ständen</small></div></button><button type="button" class="zl tint" data-tu="probeweg"><div><b>Probelauf leeren</b></div></button><button type="button" class="zl rot" data-tu="alles"><div><b>Alles auf diesem Gerät löschen</b></div></button></div>`}
 function hausForm(h){app.innerHTML=nav("liste","Zähler verwalten")+`<h1>Haus</h1><div class="gr"><label class="feld"><span>Name</span><input id="hname" maxlength="80" value="${esc(h.name)}"></label></div><button type="button" class="kn" style="margin-top:20px;color:var(--bad)" data-tu="hausweg" data-id="${h.id}">Haus löschen</button>`}
 function zForm(z,h){
@@ -346,7 +400,7 @@ addEventListener("popstate",()=>{app.innerHTML="";zeige()});
 /* ---------- Bedienung ---------- */
 function weiter(){
   const e=E(cur.id),p=pruefe(cur,e),h=hausVon(cur.id),n=h.zaehler[h.zaehler.indexOf(cur)+1];
-  if(e.roh&&(p.stopp||(p.k!=="ok"&&gezeigt!==cur.id+":"+e.roh))){anzeige(true);if(p.stopp)$("#w").focus();return}
+  if(e.roh&&(p.stopp||(p.k!=="ok"&&gezeigt!==cur.id+":"+e.roh))){anzeige(true);if(p.stopp)$("#w").focus();else if(ohneFoto(cur,e))$("#w").blur();return}
   if(n)geh("z/"+n.id,true);else{const off=h.zaehler.filter(z=>!da(z.id)).length;geh("haus/"+h.id,true);toast(off?`Rundgang beendet, ${off} ${off===1?"Zähler ist":"Zähler sind"} noch offen.`:"Alle Zähler in diesem Haus sind erfasst.")}}
 const TU={
   trotzdem(){trotzdem=true;sichern();zeige()},
@@ -354,13 +408,14 @@ const TU={
   haus(){const h={id:neuId(),name:"Neues Haus",zaehler:[]};D.haeuser.push(h);sichern();geh("lh/"+h.id);const i=$("#hname");i.focus();i.select()},
   weiter,vor(){const h=hausVon(cur.id),v=h.zaehler[h.zaehler.indexOf(cur)-1];if(v)geh("z/"+v.id,true)},
   fix(){const p=pruefe(cur,E(cur.id));if(p.fix==null)return;const t=String(p.fix).replace(".",",");$("#w").value=t;setze(cur.id,{roh:t,wert:p.fix});anzeige(true)},
-  async senden(){const n=dateiName(),ts=Date.now(),J=new File([JSON.stringify(ablesung(),null,1)],n+".json",{type:"application/json"}),C=new File([csv()],n+".csv",{type:"text/csv"});
-    if(await teile([J,C],n)){G[modus]={ts,am:jetzt()};sichern();zeige();toast("Fertig. Bitte prüfen, ob die Dateien angekommen sind.")}},
-  async sicherung(){if(await teile([new File([JSON.stringify(ablesung(),null,1)],"Sicherung_"+dateiName()+".json",{type:"application/json"})],"Sicherung"))toast("Sicherung gespeichert.")},
+  async senden(b,einzeln){if(!paket)return;const p=paket,m=modus,L=[p.einzeln,alsText(p.einzeln)],i=await teile(einzeln?L:[[p.z],...L],p.n);if(!i)return;
+    G[m]={ts:p.ts,am:jetzt()};sichern();zeige();toast(i>1&&!einzeln?"Das Handy nimmt hier kein ZIP an. JSON, Tabelle und Fotos wurden einzeln übergeben.":"Fertig. Bitte prüfen, ob alles angekommen ist.")},
+  einzeln(b){return TU.senden(b,true)},
+  async sicherung(){const J=[jsonDatei("Sicherung_"+dateiName())];if(await teile([J,alsText(J)],"Sicherung"))toast("Sicherung gespeichert.")},
   async kopieren(){try{await navigator.clipboard.writeText(JSON.stringify(ablesung(),null,1));toast("Kopiert. Jetzt in eine E-Mail einfügen.")}catch{toast("Kopieren ist hier nicht möglich.")}},
   async einfuegen(){let t;try{t=await navigator.clipboard.readText()}catch{toast("Die Zwischenablage ist nicht lesbar.");return}await laden(t)},
   async jahr(){
-    const L=alle(),off=L.filter(z=>!da(z.id,"echt")),g=G.echt,neu=!g||L.some(z=>(E(z.id,"echt").ts||0)>g.ts);
+    const L=alle(),off=L.filter(z=>!da(z.id,"echt")),neu=ungesendet();
     if(off.length===L.length){await frage("Noch keine Ablesung",`Für „${modusName("echt")}“ ist noch kein Stand erfasst.`,[["OK",0,"h"]]);return}
     const j=+D.stichtag.slice(0,4)+1;
     if(await frage(`${j} beginnen?`,(neu?"Achtung: Die Ablesung ist noch nicht oder nicht vollständig gesendet.\n\n":"")+`Die neuen Stände werden zu alten Ständen. Eingaben und Fotos werden danach von diesem Gerät gelöscht.`+(off.length?`\n\n${off.length} Zähler haben keinen neuen Stand und behalten den bisherigen.`:""),[[j+" beginnen",1,neu||off.length?"w":"h"],["Abbrechen",0]])!==1)return;
@@ -376,16 +431,15 @@ function schieb(id,r){const L=hausVon(id).zaehler,i=L.findIndex(z=>z.id===id),j=
 document.addEventListener("click",async e=>{
   const b=e.target.closest("button");if(!b||b.closest("dialog"))return;const d=b.dataset;
   if(d.geh!=null)geh(d.geh);else if(d.modus){modus=d.modus;sichern();zeige()}else if(d.tu)TU[d.tu](b);
-  else if(d.fotos){if(await teile(fotoDateien[d.fotos],"Zählerfotos"))toast("Fotos übergeben.")}
-  else if(d.foto){const z=cur;if(await frage("Foto",z.bereich+", "+z.name,[["Schließen",0,"h"],["Foto löschen",1]],b.firstChild.src)===1){await fotoDel(d.foto).catch(()=>{});setze(z.id,{fotos:E(z.id).fotos.filter(k=>k!==d.foto)});if(cur===z)bilder(z)}}});
+  else if(d.foto){const z=cur;if(await frage("Foto",z.bereich+", "+z.name,[["Schließen",0,"h"],["Foto löschen",1]],b.firstChild.src)===1){await fotoDel(d.foto).catch(()=>{});setze(z.id,{fotos:E(z.id).fotos.filter(k=>k!==d.foto)});if(cur===z){bilder(z);auffrischen()}}}});
 app.addEventListener("input",e=>{const t=e.target,i=t.id;
   if(i==="w"){const v=lies(cur,t.value);setze(cur.id,{roh:t.value.trim(),wert:Number.isNaN(v)?null:v,am:jetzt()});anzeige(false)}
-  else if(i==="notiz")setze(cur.id,{notiz:t.value});else if(i==="gesch")setze(cur.id,{gesch:t.checked});
+  else if(i==="notiz")setze(cur.id,{notiz:t.value});else if(i==="gesch"){setze(cur.id,{gesch:t.checked});auffrischen()}
   else if(i==="eich"){t.value=t.value.replace(/\D/g,"");cur.eichjahr=/^(19|20)\d\d$/.test(t.value)?+t.value:null;setze(cur.id,{})}
   else if(i==="hname"){const h=hVon(decodeURIComponent(location.hash.slice(2)).split("/")[1]);h.name=t.value.trim()||"Haus";sichern()}});
 app.addEventListener("change",async e=>{const t=e.target;
-  if(t.id==="datei"&&t.files[0]){const f=t.files[0];t.value="";if(f.size>5e6){toast("Die Datei ist zu groß für eine Zählerliste.");return}await laden(await f.text())}
-  else if(t.id==="foto"&&t.files[0]){const z=cur,m=modus,f=t.files[0];t.value="";try{const b=await klein(f),k=`${m}/${z.id}/${Date.now()}`;await fotoPut(k,b);const e=S[m][z.id]||{};S[m][z.id]={...e,fotos:[...e.fotos||[],k],ts:Date.now()};sichern();if(cur===z)bilder(z)}catch{toast("Das Foto konnte nicht gespeichert werden.")}}
+  if(t.id==="datei"&&t.files[0]){const f=t.files[0];t.value="";await ladeDatei(f)}
+  else if(t.id==="foto"&&t.files[0]){const z=cur,m=modus,f=t.files[0];t.value="";try{const b=await klein(f),k=`${m}/${z.id}/${Date.now()}`;await fotoPut(k,b);const e=S[m][z.id]||{};S[m][z.id]={...e,fotos:[...e.fotos||[],k],ts:Date.now()};sichern();if(cur===z){bilder(z);auffrischen()}}catch{toast("Das Foto konnte nicht gespeichert werden.")}}
   else if(t.id==="stichtag"){if(t.value){D.stichtag=t.value;sichern()}else t.value=D.stichtag}
   else if(t.name==="art")t.form.elements.einheit.value=ART[t.value][1]});
 app.addEventListener("keydown",e=>{if(e.key==="Enter"&&e.target.id==="w"){e.preventDefault();weiter()}});
